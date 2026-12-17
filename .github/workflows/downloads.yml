@@ -1,0 +1,70 @@
+name: Build downloads
+on:
+  workflow_dispatch:
+  push:
+    branches: ['fix/**', 'release/**']
+    paths: ['.github/workflows/downloads.yml']
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            target: linux
+          - os: windows-latest
+            target: win
+          - os: macos-latest
+            target: mac
+          - os: ubuntu-22.04
+            target: android
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      - if: matrix.target != 'android'
+        run: pnpm build:desktop
+      - if: matrix.target != 'android'
+        working-directory: apps/desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: pnpm exec electron-builder --${{ matrix.target }} --publish never
+      - if: matrix.target == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: matrix.target == 'android'
+        run: |
+          pnpm build:client
+          cd apps/client/dist
+          zip -qr ../../../CourseNest-Web.zip . -x '*.map'
+          cd ../../android
+          pnpm exec cap add android
+          sed -i -E 's/versionCode [0-9]+/versionCode 6/; s/versionName "[^"]+"/versionName "2.1.0"/' android/app/build.gradle
+          cd android
+          bash gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../../../CourseNest-Android-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CourseNest-${{ matrix.target }}
+          if-no-files-found: error
+          path: |
+            CourseNest-Web.zip
+            CourseNest-Android-debug.apk
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
