@@ -12,7 +12,6 @@ import {
   saveEncryptedCoursePassword,
   getEncryptedCoursePassword,
   deleteEncryptedCoursePassword,
-  getAllEncryptedCoursePasswords,
   deleteCourseSqliteData,
   saveEncryptedAppSecret,
   getEncryptedAppSecret,
@@ -499,7 +498,8 @@ export function registerIpcHandlers(): void {
     'storage:saveCoursePassword',
     async (_event, params: { courseId: string; password: string }) => {
       try {
-        if (!safeStorage.isEncryptionAvailable()) {
+        if (!safeStorage.isEncryptionAvailable() ||
+          (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) {
           return { success: false, error: 'OS safeStorage encryption unavailable' };
         }
         const encrypted = safeStorage.encryptString(params.password);
@@ -529,25 +529,6 @@ export function registerIpcHandlers(): void {
       return { success: true };
     } catch (err: any) {
       return { success: false, error: err?.message };
-    }
-  });
-
-  ipcMain.handle('storage:getAllSavedCoursePasswords', async () => {
-    try {
-      if (!safeStorage.isEncryptionAvailable()) return [];
-      const encList = getAllEncryptedCoursePasswords();
-      const decryptedList: string[] = [];
-      for (const encBase64 of encList) {
-        try {
-          const pass = safeStorage.decryptString(Buffer.from(encBase64, 'base64'));
-          if (pass && !decryptedList.includes(pass)) {
-            decryptedList.push(pass);
-          }
-        } catch {}
-      }
-      return decryptedList;
-    } catch {
-      return [];
     }
   });
 
@@ -1343,7 +1324,7 @@ export function registerIpcHandlers(): void {
           console.log(`[Volume Re-map] Volume ${vol.uuid} (${vol.label}) mount changed from "${oldMount}" to "${newMount}"`);
           for (let i = 0; i < courses.length; i++) {
             const c = courses[i];
-            if (c.storageTier === 'external' && (c.volumeUuid === vol.uuid || c.volumeLabel === vol.label || (c.externalMountPath && c.externalMountPath.startsWith(oldMount)))) {
+            if (c.storageTier === 'external' && (c.volumeUuid ? c.volumeUuid === vol.uuid : c.externalMountPath === oldMount)) {
               const rel = c.relativeCourseDir || (c.externalCourseDir ? relative(oldMount, c.externalCourseDir) : join('CourseNest_courses', c.id));
               const remappedDir = join(newMount, rel);
               courses[i] = {

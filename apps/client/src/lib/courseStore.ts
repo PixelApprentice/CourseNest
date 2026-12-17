@@ -420,11 +420,15 @@ export async function reconcileVaultStorage(explicitMountPath?: string): Promise
         const reconciled = await electron.storage.reconcileAllVolumes();
         if (Array.isArray(reconciled) && reconciled.length > 0) {
           for (const c of reconciled) {
+            // The desktop vault includes internal courses in the reconciliation response.
+            if (c.storageTier !== 'external') continue;
             reconciledIds.add(c.id);
             const isMissing = c.isExternalMissing ?? false;
             const status = c.storageStatus || (isMissing ? 'Drive disconnected' : 'Available');
             if (courseMap.has(c.id)) {
               const existing = courseMap.get(c.id)!;
+              if (existing.storageTier === 'internal' ||
+                  (existing.volumeUuid && c.volumeUuid && existing.volumeUuid !== c.volumeUuid)) continue;
               courseMap.set(c.id, {
                 ...c,
                 ...existing,
@@ -468,6 +472,8 @@ export async function reconcileVaultStorage(explicitMountPath?: string): Promise
           for (const c of discovered) {
             if (courseMap.has(c.id)) {
               const existing = courseMap.get(c.id)!;
+              if (existing.storageTier === 'internal' ||
+                  (existing.volumeUuid && c.volumeUuid && existing.volumeUuid !== c.volumeUuid)) continue;
               courseMap.set(c.id, {
                 ...c,
                 ...existing,

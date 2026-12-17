@@ -3,6 +3,7 @@ import { IconLock, IconEye, IconEyeOff, IconAlertTriangle, IconLoader2, IconX, I
 
 interface ArchivePasswordModalProps {
   isOpen: boolean;
+  canRemember?: boolean;
   archiveName: string;
   errorMessage?: string | null;
   isLoading?: boolean;
@@ -12,6 +13,7 @@ interface ArchivePasswordModalProps {
 
 export const ArchivePasswordModal: React.FC<ArchivePasswordModalProps> = ({
   isOpen,
+  canRemember = false,
   archiveName,
   errorMessage = null,
   isLoading = false,
@@ -131,7 +133,7 @@ export const ArchivePasswordModal: React.FC<ArchivePasswordModalProps> = ({
           </div>
 
           {/* Optional OS-Level Keychain Persistence Checkbox */}
-          <div className="pt-1">
+          {canRemember && <div className="pt-1">
             <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-[var(--cn-text-secondary)]">
               <input
                 type="checkbox"
@@ -142,7 +144,7 @@ export const ArchivePasswordModal: React.FC<ArchivePasswordModalProps> = ({
               />
               <span>Remember for this course on this device</span>
             </label>
-          </div>
+          </div>}
 
           {/* Local Security & Privacy Badge */}
           <div className="flex items-center gap-2 text-[11px] font-mono text-[var(--cn-text-muted)] pt-0.5">

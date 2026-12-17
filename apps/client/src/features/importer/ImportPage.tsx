@@ -240,7 +240,7 @@ export function ImportPage() {
             };
 
             parsedArchiveCacheRef.current.set(`${zf.name}_${zf.size}`, {
-              discoveredFiles: matchingFiles.length > 0 ? matchingFiles : zipResult.discoveredFiles,
+              discoveredFiles: matchingFiles,
               meta,
               suggestedTitle: zipResult.suggestedTitle,
             });
@@ -2181,6 +2181,7 @@ export function ImportPage() {
 
       {/* In-app Decryption Dialog for Encrypted Archives */}
       <ArchivePasswordModal
+        canRemember={Boolean(((window as any).electron || (window as any).__ELECTRON__)?.storage?.saveCoursePassword)}
         isOpen={passwordModalState.isOpen}
         archiveName={passwordModalState.archiveName}
         errorMessage={passwordModalState.errorMessage}

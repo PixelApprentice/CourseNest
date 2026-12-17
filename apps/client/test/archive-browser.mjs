@@ -28,6 +28,8 @@ try {
     const start = performance.now();
     const batch = await parseCourseArchives(Array.from({length:75}, (_,i) => file(a,i)), undefined, async () => { calls++; return 'one'; }, 'first');
     const elapsed = performance.now() - start;
+    const paths = batch.sections.flatMap(section => section.lessons.flatMap(lesson => lesson.files.map(f => f.path)));
+    if (new Set(paths).size !== 150) throw new Error('Duplicate output paths');
     const prompts = calls;
     const content = await (await batch.discoveredFiles[1].getData()).text();
     await parseCourseArchives([file(a,76),file(b,77),file(a,78)], undefined, async () => { calls++; return 'two'; }, 'first');

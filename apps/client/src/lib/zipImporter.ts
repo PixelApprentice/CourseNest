@@ -691,12 +691,9 @@ export async function parseCourseArchives(
   const discoveredFiles: DiscoveredArchiveFile[] = [];
   let maxReportedPct = 0;
   
-  // Stable course key for this batch ensures all 75 parts share the exact same course password promise
   const batchCourseKey = courseId || crypto.randomUUID();
   const saved = await coursePasswordManager.getCoursePassword(batchCourseKey);
   const passwords = new Set(saved ? [saved] : []);
-
-
 
   const reportProgress = (pct: number, status: string) => {
     maxReportedPct = Math.max(maxReportedPct, Math.min(100, Math.round(pct)));
@@ -856,7 +853,7 @@ export async function parseCourseArchives(
         });
       });
     } catch (zipErr: any) {
-      // Fallback: If JSZip failed due to encrypted zip or unhandled compression, try 7z-wasm with course password
+      // JSZip may detect encrypted entries outside the sampled headers.
       if (zipErr?.message?.toLowerCase().includes('encrypted') || isEncrypted) {
         await unlock();
       } else {
@@ -973,6 +970,9 @@ export function processDiscoveredFiles(files: DiscoveredArchiveFile[], fallbackT
   // Group by Section:
   // If files inside archive have no subfolders (e.g. 01. Introduction.zip with flat files),
   // then the archiveName itself IS the chapter/section!
+  const storagePath = (item: DiscoveredArchiveFile) => distinctArchiveNames.length > 1
+    ? `archive-${encodeURIComponent(item.archiveName)}/${item.cleanPath}`
+    : item.cleanPath;
   const sectionMap = new Map<string, { title: string; position: number; files: DiscoveredArchiveFile[]; archiveName?: string }>();
 
   for (const file of files) {
@@ -994,8 +994,9 @@ export function processDiscoveredFiles(files: DiscoveredArchiveFile[], fallbackT
       sectionPos = parsed.position;
     }
 
-    if (!sectionMap.has(sectionName)) {
-      sectionMap.set(sectionName, {
+    const sectionKey = JSON.stringify([file.archiveName, sectionName]);
+    if (!sectionMap.has(sectionKey)) {
+      sectionMap.set(sectionKey, {
         title: sectionName,
         position: sectionPos,
         files: [],
@@ -1003,7 +1004,7 @@ export function processDiscoveredFiles(files: DiscoveredArchiveFile[], fallbackT
       });
     }
 
-    sectionMap.get(sectionName)!.files.push(file);
+    sectionMap.get(sectionKey)!.files.push(file);
   }
 
   // Build Sections and their Lessons
@@ -1052,7 +1053,7 @@ export function processDiscoveredFiles(files: DiscoveredArchiveFile[], fallbackT
       }
 
       lessonMap.get(targetKey)!.files.push({
-        path: f.cleanPath,
+        path: storagePath(f),
         filename: f.filename,
         sizeBytes: f.sizeBytes,
         type: f.fileType,
@@ -1072,7 +1073,7 @@ export function processDiscoveredFiles(files: DiscoveredArchiveFile[], fallbackT
       for (const [key, lesData] of lessonMap.entries()) {
         if (subBase.includes(key) || key.includes(subBase)) {
           lesData.subtitleFiles.push({
-            path: sub.cleanPath,
+            path: storagePath(sub),
             filename: sub.filename,
             sizeBytes: sub.sizeBytes,
             type: 'subtitle',
@@ -1089,7 +1090,7 @@ export function processDiscoveredFiles(files: DiscoveredArchiveFile[], fallbackT
       if (!matched && lessonMap.size > 0) {
         const first = lessonMap.values().next().value;
         first?.subtitleFiles.push({
-          path: sub.cleanPath,
+          path: storagePath(sub),
           filename: sub.filename,
           sizeBytes: sub.sizeBytes,
           type: 'subtitle',

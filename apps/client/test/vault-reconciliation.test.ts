@@ -308,6 +308,17 @@ describe('Vault Reconciliation & Shared Poller Consolidation (Task 1)', () => {
     assert.equal(updated.externalMountPath, '/media/new');
   });
 
+  it('does not convert internal records returned by the native catalog into drive courses', async () => {
+    const local = { id: 'internal-only', storageTier: 'internal', sections: [] };
+    (globalThis as any).window.electron = {storage: {
+      getPersistentCourses: async () => [local],
+      savePersistentCourses: async () => {},
+      reconcileAllVolumes: async () => [local],
+    }};
+    const result = await courseStore.reconcileVaultStorage();
+    assert.equal(result.find((item: any) => item.id === local.id).storageTier, 'internal');
+  });
+
   it('computes real vault storage analytics instead of hardcoded 142 MB', () => {
     const emptyAnalytics = courseStore.getVaultAnalytics();
     assert.equal(emptyAnalytics.storageSizeBytes, 0);
