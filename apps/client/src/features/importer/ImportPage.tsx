@@ -29,13 +29,16 @@ import {
   IconFileText, 
   IconCode, 
   IconChecklist,
+  IconPresentation,
   IconArrowUp,
   IconArrowDown,
   IconGripVertical,
   IconArrowsSort,
   IconSortAscending,
   IconSortDescending,
-  IconPencil
+  IconPencil,
+  IconAlertCircle,
+  IconX,
 } from '@tabler/icons-react';
 
 type WizardStep = 'select' | 'inventory' | 'review' | 'importing' | 'complete';
@@ -74,6 +77,8 @@ export function ImportPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [importProgress, setImportProgress] = useState(0);
+  const [importNotice, setImportNotice] = useState<{ tone: 'error' | 'info'; message: string } | null>(null);
+  const [confirmDeleteSecId, setConfirmDeleteSecId] = useState<string | null>(null);
 
   // Storage Target Selection (syncs with user preference)
   const [targetStorage, setTargetStorage] = useState<'internal' | 'external'>(() => storageConfig.volumeType || 'internal');
@@ -105,6 +110,8 @@ export function ImportPage() {
   // Curriculum proposal state
   const [proposedSections, setProposedSections] = useState<ProposalSection[]>([]);
   const [savedCourseId, setSavedCourseId] = useState<string | null>(null);
+  const batchId = useRef(crypto.randomUUID());
+  const scan = useRef<AbortController | null>(null);
   const rememberPasswordRef = useRef<{ password: string; remember: boolean } | null>(null);
 
   // Incremental parsed archive cache preventing redundant re-reads and browser file handle revocation
@@ -161,18 +168,14 @@ export function ImportPage() {
         archiveName,
         errorMessage: errorMsg || null,
         isLoading: false,
-        resolve: (res) => {
-          if (res) {
-            rememberPasswordRef.current = { password: res.password, remember: res.rememberForCourse };
-          }
-          resolve(res);
-        },
+        resolve,
       });
     });
   };
 
   // Aggregate and parse all uploaded ZIPs and Folder files with incremental caching
   const reprocessFiles = async (zips: File[], folders: File[]) => {
+    scan.current = new AbortController();
     setIsProcessing(true);
     setStatusMessage('Analyzing course files and chapter hierarchy...');
 
@@ -214,13 +217,15 @@ export function ImportPage() {
               setStatusMessage(msg);
             },
             requestPassword,
-            appendToCourseId || undefined,
+            appendToCourseId || batchId.current,
+            scan.current.signal,
+            (password, remember) => { rememberPasswordRef.current = { password, remember }; },
           );
 
           for (const zf of unparsedZips) {
             const zfBase = zf.name.replace(/\.[^/.]+$/, '');
             const matchingFiles = zipResult.discoveredFiles.filter(
-              (df) => df.archiveName === zfBase || df.archiveName?.startsWith(zfBase)
+              (df) => df.archiveName === zfBase
             );
             const filesCount = matchingFiles.length > 0
               ? matchingFiles.length
@@ -343,6 +348,7 @@ export function ImportPage() {
         setStep('inventory');
       }
     } catch (err: any) {
+      if (err.name === 'AbortError') return;
       console.error('Archive processing error:', err);
       const isReadErr =
         err?.message?.toLowerCase().includes('permission problems') ||
@@ -351,7 +357,7 @@ export function ImportPage() {
       const friendlyMsg = isReadErr
         ? 'A file handle could not be read by the browser. If files were moved or stored on removable media, please re-select them.'
         : (err.message || 'Unknown error');
-      alert(`Error reading course files: ${friendlyMsg}`);
+      setImportNotice({ tone: 'error', message: `Error reading course files: ${friendlyMsg}` });
       addLog('ERROR', 'IMPORTER', 'Failed to inspect files', err.message);
     } finally {
       setIsProcessing(false);
@@ -430,9 +436,10 @@ export function ImportPage() {
     const updatedFolders = [...accumulatedFolderFiles, ...folders];
 
     if (updatedZips.length === 0 && updatedFolders.length === 0) {
-      alert('Please drop valid course archive file(s) (.zip, .rar, .7z, or .tar) or a course folder.');
+      setImportNotice({ tone: 'error', message: 'Please drop valid course archive file(s) (.zip, .rar, .7z, or .tar) or a course folder.' });
       return;
     }
+    setImportNotice(null);
 
     setAccumulatedZipFiles(updatedZips);
     setAccumulatedFolderFiles(updatedFolders);
@@ -449,9 +456,10 @@ export function ImportPage() {
     const toAdd = newFiles.filter((f) => !existingNames.has(f.name));
 
     if (toAdd.length === 0) {
-      alert('Selected file(s) are already added.');
+      setImportNotice({ tone: 'info', message: 'Selected file(s) are already in your import queue.' });
       return;
     }
+    setImportNotice(null);
 
     const updatedZips = [...accumulatedZipFiles, ...toAdd];
     setAccumulatedZipFiles(updatedZips);
@@ -490,7 +498,7 @@ export function ImportPage() {
     });
 
     if (archiveFiles.length === 0) {
-      alert('Please drop valid course archive file(s) (.zip, .rar, .7z, or .tar).');
+      setImportNotice({ tone: 'error', message: 'Please drop valid course archive file(s) (.zip, .rar, .7z, or .tar).' });
       return;
     }
 
@@ -498,9 +506,10 @@ export function ImportPage() {
     const toAdd = archiveFiles.filter((f) => !existingNames.has(f.name));
 
     if (toAdd.length === 0) {
-      alert('Dropped archive(s) are already in the list.');
+      setImportNotice({ tone: 'info', message: 'Dropped archive(s) are already in the list.' });
       return;
     }
+    setImportNotice(null);
 
     const updatedZips = [...accumulatedZipFiles, ...toAdd];
     setAccumulatedZipFiles(updatedZips);
@@ -830,14 +839,11 @@ export function ImportPage() {
     );
   };
 
-  // Add a new empty section
+  // Add a new editable empty section inline (avoids blocking browser prompt)
   const handleAddSection = () => {
-    const title = prompt('Enter title for the new section or chapter:');
-    if (!title || !title.trim()) return;
-
     const newSec: ProposalSection = {
       id: `sec-${Date.now()}`,
-      title: title.trim(),
+      title: `Chapter ${proposedSections.length + 1}: New Section`,
       position: proposedSections.length + 1,
       sourceConfidence: 'numbered',
       lessons: [],
@@ -845,17 +851,19 @@ export function ImportPage() {
     setProposedSections((prev) => [...prev, newSec]);
   };
 
-  // Delete a section
+  // Delete a section with inline confirmation when it contains lessons
   const handleDeleteSection = (secId: string) => {
-    if (!confirm('Are you sure you want to remove this section?')) return;
+    const target = proposedSections.find((s) => s.id === secId);
+    if (target && target.lessons.length > 0 && confirmDeleteSecId !== secId) {
+      setConfirmDeleteSecId(secId);
+      return;
+    }
+    setConfirmDeleteSecId(null);
     setProposedSections((prev) => prev.filter((s) => s.id !== secId));
   };
 
-  // Add a new lesson to a section
+  // Add a new lesson inline to a section
   const handleAddLesson = (secId: string) => {
-    const title = prompt('Enter new lesson title:');
-    if (!title || !title.trim()) return;
-
     setProposedSections((prev) =>
       prev.map((sec) => {
         if (sec.id !== secId) return sec;
@@ -865,7 +873,7 @@ export function ImportPage() {
             ...sec.lessons,
             {
               id: `les-${Date.now()}`,
-              title: title.trim(),
+              title: `Lesson ${sec.lessons.length + 1}: New Unit`,
               position: sec.lessons.length + 1,
               files: [],
               subtitleFiles: [],
@@ -906,9 +914,10 @@ export function ImportPage() {
   // Execute Final Commit into Offline Vault
   const handleFinalImport = async () => {
     if (!courseTitle.trim()) {
-      alert('Please enter a course title.');
+      setImportNotice({ tone: 'error', message: 'Please enter a course title before saving to your vault.' });
       return;
     }
+    setImportNotice(null);
 
     setIsProcessing(true);
     setStep('importing');
@@ -938,12 +947,10 @@ export function ImportPage() {
       // If user provided a password, store in memory and optionally in safeStorage (Fixes Issue A)
       if (rememberPasswordRef.current?.password) {
         coursePasswordManager.setSessionPassword(targetCourseId, rememberPasswordRef.current.password);
-        const batchKey = `import-batch-${accumulatedZipFiles.map((f: File) => f.name).sort().join('|')}`;
-        coursePasswordManager.aliasCourse(batchKey, targetCourseId);
         if (rememberPasswordRef.current.remember) {
           const electron = (window as any).electron || (window as any).__ELECTRON__;
           if (electron?.storage?.saveCoursePassword) {
-            electron.storage.saveCoursePassword(targetCourseId, rememberPasswordRef.current.password).catch?.(() => {});
+            electron.storage.saveCoursePassword({ courseId: targetCourseId, password: rememberPasswordRef.current.password }).catch?.(() => {});
           }
         }
       }
@@ -951,7 +958,7 @@ export function ImportPage() {
       setStep('complete');
     } catch (err: any) {
       console.error('Final import failed:', err);
-      alert(`Import failed: ${err.message || 'Unknown error'}`);
+      setImportNotice({ tone: 'error', message: `Import failed: ${err.message || 'Unknown error'}` });
       setStep('review');
     } finally {
       setIsProcessing(false);
@@ -1069,6 +1076,30 @@ export function ImportPage() {
         className="hidden"
       />
 
+      {importNotice && (
+        <div
+          role={importNotice.tone === 'error' ? 'alert' : 'status'}
+          className={`p-3.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-3 ${
+            importNotice.tone === 'error'
+              ? 'border-[var(--cn-danger)]/40 bg-[var(--cn-danger-tint)] text-[var(--cn-danger)]'
+              : 'border-[var(--cn-primary)]/40 bg-[var(--cn-primary-tint)] text-[var(--cn-primary)]'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <IconAlertCircle size={16} className="shrink-0" />
+            <span>{importNotice.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setImportNotice(null)}
+            className="p-1 rounded hover:bg-black/10 transition-colors cursor-pointer"
+            aria-label="Dismiss message"
+          >
+            <IconX size={14} />
+          </button>
+        </div>
+      )}
+
       {/* STEP 1: SELECT SOURCE */}
       {step === 'select' && (
         <div 
@@ -1090,7 +1121,7 @@ export function ImportPage() {
         >
           {isDraggingPage && (
             <div className="absolute inset-0 z-20 rounded-2xl bg-[var(--cn-surface)]/95 backdrop-blur-sm border-2 border-dashed border-[var(--cn-primary)] flex flex-col items-center justify-center p-8 space-y-3 pointer-events-none">
-              <div className="w-16 h-16 rounded-2xl bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] flex items-center justify-center animate-bounce">
+              <div className="w-16 h-16 rounded-2xl bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] flex items-center justify-center animate-pulse">
                 <IconArchive size={32} />
               </div>
               <h3 className="text-lg font-bold text-[var(--cn-text-primary)]">
@@ -1121,7 +1152,7 @@ export function ImportPage() {
               onClick={() => setImportMode('file')}
               className={`px-4 py-1.5 rounded-lg border transition-colors ${
                 importMode === 'file'
-                  ? 'bg-[var(--cn-primary)] text-white border-[var(--cn-primary)] font-semibold'
+                  ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] border-[var(--cn-primary)] font-semibold'
                   : 'border-[var(--cn-border)] text-[var(--cn-text-secondary)] hover:bg-[var(--cn-surface-subtle)]'
               }`}
             >
@@ -1131,7 +1162,7 @@ export function ImportPage() {
               onClick={() => setImportMode('json')}
               className={`px-4 py-1.5 rounded-lg border transition-colors ${
                 importMode === 'json'
-                  ? 'bg-[var(--cn-primary)] text-white border-[var(--cn-primary)] font-semibold'
+                  ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] border-[var(--cn-primary)] font-semibold'
                   : 'border-[var(--cn-border)] text-[var(--cn-text-secondary)] hover:bg-[var(--cn-surface-subtle)]'
               }`}
             >
@@ -1144,7 +1175,7 @@ export function ImportPage() {
               <IconLoader2 size={36} className="animate-spin text-[var(--cn-primary)] mx-auto" />
               <div className="space-y-1">
                 <h3 className="font-bold text-base text-[var(--cn-text-primary)]">
-                  Inspecting Course Materials...
+                  Inspecting Course Materials... <button type="button" className="ml-2 underline" onClick={() => scan.current?.abort()}>Cancel</button>
                 </h3>
                 <p className="text-xs text-[var(--cn-text-secondary)] font-mono">
                   {statusMessage || 'Reading directory structure and detecting chapters...'}
@@ -1260,45 +1291,46 @@ export function ImportPage() {
                         })),
                       }))
                     );
+                    setImportNotice(null);
                     setStep('review');
                   } catch {
-                    alert('Invalid JSON structure. Please check the JSON format.');
+                    setImportNotice({ tone: 'error', message: 'Invalid JSON structure. Please verify the syntax and required fields.' });
                   }
                 }}
                 disabled={!rawJsonInput.trim()}
-                className="px-5 py-2 rounded-lg bg-[var(--cn-primary)] text-white text-xs font-mono font-semibold hover:bg-[var(--cn-primary-hover)] disabled:opacity-50 transition-colors"
+                className="px-5 py-2 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] text-xs font-mono font-semibold hover:bg-[var(--cn-primary-hover)] disabled:opacity-50 transition-colors"
               >
                 Preview & Review
               </button>
             </div>
           )}
 
-          {/* Real Safeguards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left pt-2">
-            <div className="p-3.5 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface-subtle)]/30 text-xs space-y-1">
+          {/* Real Safeguards (flat architectural band inside card to avoid nested boxes) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 text-left pt-6 mt-2 border-t border-[var(--cn-border)]">
+            <div className="text-xs space-y-1">
               <span className="font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 font-mono">
-                <IconShieldCheck size={14} className="text-[var(--cn-success)]" />
+                <IconShieldCheck size={14} className="text-[var(--cn-success)] shrink-0" />
                 Automatic Chapter Detection
               </span>
-              <p className="text-[11px] text-[var(--cn-text-muted)] leading-relaxed">
+              <p className="text-xs text-[var(--cn-text-muted)] leading-relaxed">
                 Detects chapters, numbered folders, lectures, and sub-chapters automatically.
               </p>
             </div>
-            <div className="p-3.5 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface-subtle)]/30 text-xs space-y-1">
+            <div className="text-xs space-y-1">
               <span className="font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 font-mono">
-                <IconShieldCheck size={14} className="text-[var(--cn-success)]" />
+                <IconShieldCheck size={14} className="text-[var(--cn-success)] shrink-0" />
                 Safe Offline Extraction
               </span>
-              <p className="text-[11px] text-[var(--cn-text-muted)] leading-relaxed">
+              <p className="text-xs text-[var(--cn-text-muted)] leading-relaxed">
                 Prevents directory traversal attacks and extracts files safely inside device storage.
               </p>
             </div>
-            <div className="p-3.5 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface-subtle)]/30 text-xs space-y-1">
+            <div className="text-xs space-y-1">
               <span className="font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 font-mono">
-                <IconShieldCheck size={14} className="text-[var(--cn-success)]" />
+                <IconShieldCheck size={14} className="text-[var(--cn-success)] shrink-0" />
                 External Media Support
               </span>
-              <p className="text-[11px] text-[var(--cn-text-muted)] leading-relaxed">
+              <p className="text-xs text-[var(--cn-text-muted)] leading-relaxed">
                 Can store media files directly on an external USB flash drive or SD card.
               </p>
             </div>
@@ -1345,7 +1377,7 @@ export function ImportPage() {
               <div className="flex items-center justify-between text-xs font-mono">
                 <span className="flex items-center gap-2 text-[var(--cn-primary)] font-semibold">
                   <IconLoader2 size={16} className="animate-spin" />
-                  Decompressing archive queue...
+                  Decompressing archive queue... <button type="button" className="ml-2 underline" onClick={() => scan.current?.abort()}>Cancel</button>
                 </span>
                 <span className="text-[var(--cn-text-muted)] font-bold">{importProgress}%</span>
               </div>
@@ -1549,7 +1581,7 @@ export function ImportPage() {
                 />
                 <div>
                   <p>Internal App Storage</p>
-                  <p className="text-[10px] text-[var(--cn-text-muted)] font-normal">Fast internal disk (Recommended)</p>
+                  <p className="text-[11px] text-[var(--cn-text-muted)] font-normal">Fast internal disk (Recommended)</p>
                 </div>
               </label>
 
@@ -1569,13 +1601,13 @@ export function ImportPage() {
                 />
                 <div className="flex-1 min-w-0">
                   <p>Removable USB / SD Card</p>
-                  <p className="text-[10px] text-[var(--cn-text-muted)] font-normal truncate max-w-xs">
+                  <p className="text-[11px] text-[var(--cn-text-muted)] font-normal truncate max-w-xs">
                     {storageConfig.externalMountPath || 'Removable media slot'}
                   </p>
                   <button
                     type="button"
                     onClick={handleSelectExternalFolder}
-                    className="mt-1 px-2 py-0.5 rounded text-[10px] font-mono border border-[var(--cn-primary)]/40 bg-[var(--cn-primary-tint)]/40 text-[var(--cn-primary)] hover:bg-[var(--cn-primary-tint)] transition-colors inline-block"
+                    className="mt-1 px-2 py-0.5 rounded text-[11px] font-mono border border-[var(--cn-primary)]/40 bg-[var(--cn-primary-tint)]/40 text-[var(--cn-primary)] hover:bg-[var(--cn-primary-tint)] transition-colors inline-block cursor-pointer"
                   >
                     Select Folder on External Drive...
                   </button>
@@ -1588,6 +1620,9 @@ export function ImportPage() {
             <button
               onClick={() => {
                 setStep('select');
+                coursePasswordManager.clearSessionPassword(batchId.current);
+                batchId.current = crypto.randomUUID();
+                rememberPasswordRef.current = null;
                 setAccumulatedZipFiles([]);
                 setAccumulatedFolderFiles([]);
                 setArchivesList([]);
@@ -1632,7 +1667,7 @@ export function ImportPage() {
               </button>
               <button
                 onClick={handleAddSection}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/30 text-xs font-mono font-semibold hover:bg-[var(--cn-primary)] hover:text-white transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/30 text-xs font-mono font-semibold hover:bg-[var(--cn-primary)] hover:text-[var(--cn-primary-text)] transition-colors"
               >
                 <IconPlus size={13} />
                 <span>New Section</span>
@@ -1700,7 +1735,7 @@ export function ImportPage() {
                 <p>No sections found in this course.</p>
                 <button
                   onClick={handleAddSection}
-                  className="px-3 py-1.5 rounded-lg bg-[var(--cn-primary)] text-white font-mono"
+                  className="px-3 py-1.5 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-mono"
                 >
                   Create First Section
                 </button>
@@ -1808,11 +1843,18 @@ export function ImportPage() {
                         </button>
                         <span className="text-[var(--cn-border)]">|</span>
                         <button
+                          type="button"
                           onClick={() => handleDeleteSection(sec.id)}
-                          className="p-1 rounded text-[var(--cn-text-muted)] hover:text-[var(--cn-danger)] transition-colors"
-                          title="Delete Section"
+                          className={`px-1.5 py-1 rounded text-[11px] font-mono transition-colors cursor-pointer flex items-center gap-1 ${
+                            confirmDeleteSecId === sec.id
+                              ? 'bg-[var(--cn-danger-tint)] text-[var(--cn-danger)] border border-[var(--cn-danger)]/40 font-semibold'
+                              : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-danger)]'
+                          }`}
+                          title={confirmDeleteSecId === sec.id ? 'Click again to confirm section removal' : 'Delete Section'}
+                          aria-label={`Delete ${sec.title}`}
                         >
                           <IconTrash size={14} />
+                          {confirmDeleteSecId === sec.id && <span>Confirm</span>}
                         </button>
                       </div>
                     </div>
@@ -1941,7 +1983,7 @@ export function ImportPage() {
                                 </div>
 
                                 {les.files.length > 0 && (
-                                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[var(--cn-text-muted)] font-mono pl-6">
+                                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--cn-text-muted)] font-mono pl-6">
                                     {les.files.map((f, fIdx) => (
                                       <span
                                         key={fIdx}
@@ -1949,13 +1991,15 @@ export function ImportPage() {
                                         title={f.filename}
                                       >
                                         {f.type === 'video' ? (
-                                          <IconVideo size={11} className="text-orange-400 shrink-0" />
+                                          <IconVideo size={11} className="text-[var(--cn-primary)] shrink-0" />
+                                        ) : f.type === 'presentation' ? (
+                                          <IconPresentation size={11} className="text-[var(--cn-accent)] shrink-0" />
                                         ) : f.type === 'document' ? (
-                                          <IconFileText size={11} className="text-sky-400 shrink-0" />
+                                          <IconFileText size={11} className="text-[var(--cn-info)] shrink-0" />
                                         ) : f.type === 'code' ? (
-                                          <IconCode size={11} className="text-emerald-400 shrink-0" />
+                                          <IconCode size={11} className="text-[var(--cn-success)] shrink-0" />
                                         ) : (
-                                          <IconFileText size={11} className="text-purple-400 shrink-0" />
+                                          <IconFileText size={11} className="text-[var(--cn-text-secondary)] shrink-0" />
                                         )}
                                         <span className="truncate max-w-[150px] sm:max-w-xs">{f.filename}</span>
                                         {f.sizeBytes > 0 && <span className="shrink-0">({(f.sizeBytes / 1024 / 1024).toFixed(1)}MB)</span>}
@@ -2034,7 +2078,7 @@ export function ImportPage() {
           </div>
 
           {/* Stepped Progress Stages Indicator */}
-          <div className="max-w-md mx-auto grid grid-cols-4 gap-2 text-[10px] font-mono">
+          <div className="max-w-md mx-auto grid grid-cols-4 gap-2 text-[11px] font-mono">
             <div className={`p-1.5 rounded border text-center transition-colors ${importProgress >= 5 ? 'bg-[var(--cn-primary-tint)] border-[var(--cn-primary)]/40 text-[var(--cn-primary)] font-bold' : 'border-[var(--cn-border)] text-[var(--cn-text-muted)]'}`}>
               1. Scanning
             </div>
@@ -2115,6 +2159,9 @@ export function ImportPage() {
             <button
               onClick={() => {
                 setStep('select');
+                coursePasswordManager.clearSessionPassword(batchId.current);
+                batchId.current = crypto.randomUUID();
+                rememberPasswordRef.current = null;
                 setAccumulatedZipFiles([]);
                 setAccumulatedFolderFiles([]);
                 setArchivesList([]);
@@ -2139,7 +2186,7 @@ export function ImportPage() {
         errorMessage={passwordModalState.errorMessage}
         isLoading={passwordModalState.isLoading}
         onSubmit={(password, rememberForCourse) => {
-          setPasswordModalState((prev) => ({ ...prev, isLoading: true, errorMessage: null }));
+          setPasswordModalState((prev) => ({ ...prev, isOpen: false }));
           passwordModalState.resolve?.({ password, rememberForCourse });
         }}
         onCancel={() => {

@@ -21,6 +21,7 @@
     "@coursenest/validation": "workspace:*",
     "@tabler/icons-react": "^3.49.0",
     "@tanstack/react-query": "^5.62.0",
+    "@zip.js/zip.js": "^2.27.0",
     "clsx": "^2.1.0",
     "jszip": "^3.10.2",
     "node-unrar-js": "^2.0.2",

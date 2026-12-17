@@ -20,14 +20,14 @@ export const ArchivePasswordModal: React.FC<ArchivePasswordModalProps> = ({
 }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberForCourse, setRememberForCourse] = useState(true);
+  const [rememberForCourse, setRememberForCourse] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
       setPassword('');
       setShowPassword(false);
-      setRememberForCourse(true);
+      setRememberForCourse(false);
       setTimeout(() => {
         inputRef.current?.focus();
       }, 50);
@@ -140,14 +140,14 @@ export const ArchivePasswordModal: React.FC<ArchivePasswordModalProps> = ({
                 disabled={isLoading}
                 className="rounded border-[var(--cn-border)] text-[var(--cn-primary)] focus:ring-[var(--cn-primary)]"
               />
-              <span>Remember password for this course and future course imports</span>
+              <span>Remember for this course on this device</span>
             </label>
           </div>
 
           {/* Local Security & Privacy Badge */}
           <div className="flex items-center gap-2 text-[11px] font-mono text-[var(--cn-text-muted)] pt-0.5">
             <IconShieldCheck size={14} className="text-[var(--cn-primary)] shrink-0" />
-            <span>Decrypted locally. Saved securely in private vault to auto-unlock subsequent archives and future courses.</span>
+            <span>Other archives in this course will try the same password automatically.</span>
           </div>
 
           {/* Modal Actions */}

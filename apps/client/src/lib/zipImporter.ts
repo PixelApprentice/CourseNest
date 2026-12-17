@@ -25,15 +25,6 @@ if (typeof window !== 'undefined') {
           // Ignore
         }
       },
-      getAllSavedPasswords: electron.storage.getAllSavedCoursePasswords
-        ? async () => {
-            try {
-              return await electron.storage.getAllSavedCoursePasswords();
-            } catch {
-              return [];
-            }
-          }
-        : undefined,
     });
   }
 }
@@ -45,7 +36,7 @@ export interface DiscoveredArchiveFile {
   cleanPath: string;
   filename: string;
   sizeBytes: number;
-  fileType: 'video' | 'audio' | 'document' | 'rich_text' | 'code' | 'subtitle' | 'link' | 'asset';
+  fileType: 'video' | 'audio' | 'document' | 'presentation' | 'rich_text' | 'code' | 'subtitle' | 'link' | 'asset';
   mimeType: string;
   archiveName: string;
   zipEntry?: JSZip.JSZipObject;
@@ -58,7 +49,7 @@ export interface ProposalLessonFile {
   path: string;
   filename: string;
   sizeBytes: number;
-  type: 'video' | 'audio' | 'document' | 'rich_text' | 'code' | 'subtitle' | 'link' | 'asset';
+  type: 'video' | 'audio' | 'document' | 'presentation' | 'rich_text' | 'code' | 'subtitle' | 'link' | 'asset';
   mimeType: string;
   zipEntry?: JSZip.JSZipObject;
   rawFile?: File;
@@ -108,7 +99,7 @@ function isIgnored(path: string): boolean {
 }
 
 function detectFileType(ext: string): {
-  type: 'video' | 'audio' | 'document' | 'rich_text' | 'code' | 'subtitle' | 'link' | 'asset';
+  type: 'video' | 'audio' | 'document' | 'presentation' | 'rich_text' | 'code' | 'subtitle' | 'link' | 'asset';
   mimeType: string;
 } {
   const e = ext.toLowerCase();
@@ -131,9 +122,19 @@ function detectFileType(ext: string): {
   // Links & Shortcuts
   if (['.url', '.webloc', '.desktop'].includes(e)) return { type: 'link', mimeType: 'text/plain' };
 
+  // Presentations
+  if (e === '.pptx') {
+    return { type: 'presentation', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
+  }
+  if (e === '.ppt') {
+    return { type: 'presentation', mimeType: 'application/vnd.ms-powerpoint' };
+  }
+
   // Document
   if (e === '.pdf') return { type: 'document', mimeType: 'application/pdf' };
   if (e === '.epub') return { type: 'document', mimeType: 'application/epub+zip' };
+  if (e === '.docx') return { type: 'document', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+  if (e === '.doc') return { type: 'document', mimeType: 'application/msword' };
 
   // Jupyter Notebook (converted to structured study sections)
   if (e === '.ipynb') return { type: 'rich_text', mimeType: 'application/x-ipynb+json' };
@@ -612,7 +613,7 @@ async function inspectArchiveWith7zWasm(
       combinedOutput.includes('cannot open encrypted') ||
       combinedOutput.includes('data error in encrypted');
 
-    if (isPasswordError || password || testExit === 2) {
+    if (isPasswordError) {
       throw new Error(
         password
           ? 'Incorrect password. Please verify and try again.'
@@ -684,13 +685,18 @@ export async function parseCourseArchives(
   onProgress?: (percent: number, status: string) => void,
   onPasswordRequired?: (filename: string, attemptCount: number, errorMsg?: string) => Promise<PasswordPromptResult>,
   courseId?: string,
+  signal?: AbortSignal,
+  onVerified?: (password: string, remember: boolean) => void,
 ): Promise<ParsedArchiveResult> {
   const discoveredFiles: DiscoveredArchiveFile[] = [];
   let maxReportedPct = 0;
   
   // Stable course key for this batch ensures all 75 parts share the exact same course password promise
-  const batchCourseKey = courseId || `import-batch-${files.map(f => f.name).sort().join('|')}`;
-  let currentCoursePassword = await coursePasswordManager.getCoursePassword(batchCourseKey);
+  const batchCourseKey = courseId || crypto.randomUUID();
+  const saved = await coursePasswordManager.getCoursePassword(batchCourseKey);
+  const passwords = new Set(saved ? [saved] : []);
+
+
 
   const reportProgress = (pct: number, status: string) => {
     maxReportedPct = Math.max(maxReportedPct, Math.min(100, Math.round(pct)));
@@ -706,7 +712,7 @@ export async function parseCourseArchives(
     addLog('INFO', 'IMPORTER', `Reading course archive [${i + 1}/${files.length}]: ${file.name}`, `Size: ${(file.size / 1024 / 1024).toFixed(1)} MB`);
     
     // Yield to the browser event loop so progress updates and memory can breathe
-    await new Promise((r) => setTimeout(r, 30));
+    signal?.throwIfAborted();
 
     const fileBase = 10 + (i / files.length) * 75;
     reportProgress(fileBase, `[Queue ${i + 1}/${files.length}] Scanning "${file.name}" (${(file.size / 1024 / 1024).toFixed(1)} MB)...`);
@@ -775,81 +781,48 @@ export async function parseCourseArchives(
       isEncrypted = await checkIfZipIsEncrypted(file);
     }
 
-    // If encrypted or 7z: use 7z-wasm with candidate password auto-trial across parts and courses
-    if (is7z || isEncrypted) {
-      let extracted: DiscoveredArchiveFile[] | null = null;
-
-      // Automatically try known candidate passwords (current course password + any remembered passwords from other courses)
-      const candidatePasswords = [
-        ...(currentCoursePassword ? [currentCoursePassword] : []),
-        ...coursePasswordManager.getKnownPasswords().filter((p) => p !== currentCoursePassword),
-      ];
-
-      for (const candidate of candidatePasswords) {
+    const unlock = async () => {
+      const candidates = [...passwords];
+      let attempt = 0;
+      while (true) {
+        signal?.throwIfAborted();
+        let password = candidates.shift();
+        let remember: boolean | undefined;
+        if (!password) {
+          if (!onPasswordRequired) throw new Error('Password required');
+          const result = await onPasswordRequired(file.name, ++attempt, attempt > 1 ? 'Incorrect password. Try again.' : undefined);
+          if (!result) throw new DOMException('Import cancelled', 'AbortError');
+          remember = typeof result === 'object' && !!result.rememberForCourse;
+          password = typeof result === 'string' ? result : result.password;
+        }
         try {
-          reportProgress(fileBase + (0.3 / files.length) * 75, `[Queue ${i + 1}/${files.length}] Auto-unlocking "${file.name}" with saved password...`);
-          extracted = await extractWith7zWasm(file, archiveBaseName, candidate);
-          currentCoursePassword = candidate;
-          coursePasswordManager.setSessionPassword(batchCourseKey, candidate);
-          coursePasswordManager.rememberPasswordGlobally(candidate);
-          if (courseId) {
-            coursePasswordManager.aliasCourse(batchCourseKey, courseId);
-          }
-          addLog('INFO', 'IMPORTER', `Archive "${file.name}" automatically decrypted using remembered password.`);
-          break;
-        } catch {
-          // Candidate failed on this archive, test next
-        }
-      }
-
-      // If no candidate password worked, prompt user
-      if (!extracted) {
-        let attempt = 0;
-        let lastError: string | undefined = undefined;
-
-        while (true) {
-          attempt++;
-          if (!onPasswordRequired) {
-            throw new Error(`Archive "${file.name}" is password-protected. Password required.`);
-          }
-          const entered = await coursePasswordManager.getCoursePassword(batchCourseKey, {
-            partName: file.name,
-            forceReprompt: attempt > 1 || (!!lastError && !!currentCoursePassword),
-            errorMessage: lastError,
-            promptFn: async (ctx) => {
-              return onPasswordRequired(ctx.partName || file.name, ctx.attemptCount, ctx.errorMessage);
-            },
-          });
-
-          if (!entered) {
-            // User cancelled extraction
-            addLog('INFO', 'IMPORTER', `Password entry cancelled by user for archive: ${file.name}`);
-            break;
-          }
-
-          try {
-            reportProgress(fileBase + (0.5 / files.length) * 75, `[Queue ${i + 1}/${files.length}] Decrypting "${file.name}"...`);
-            extracted = await extractWith7zWasm(file, archiveBaseName, entered);
-            
-            // On success, save in memory and reuse across all remaining parts of this course and future courses!
-            currentCoursePassword = entered;
-            coursePasswordManager.setSessionPassword(batchCourseKey, entered);
-            coursePasswordManager.rememberPasswordGlobally(entered);
-            if (courseId) {
-              coursePasswordManager.aliasCourse(batchCourseKey, courseId);
+          if (is7z) {
+            discoveredFiles.push(...await extractWith7zWasm(file, archiveBaseName, password));
+          } else {
+            const { openLockedZip } = await import('./lockedZip');
+            const entries = await openLockedZip(file, password, signal);
+            for (const { path, size, read } of entries) {
+              if (isIgnored(path) || /^(?:\/|[a-z]:)/i.test(path) || path.split('/').includes('..')) continue;
+              const filename = path.split('/').pop()!;
+              const { type, mimeType } = detectFileType(filename.slice(filename.lastIndexOf('.')));
+              discoveredFiles.push({ originalPath: path, cleanPath: path, filename, sizeBytes: size,
+                fileType: type, mimeType, archiveName: archiveBaseName, getData: () => read(mimeType) });
             }
-            break; // Extraction successful
-          } catch (err: any) {
-            isEncrypted = true;
-            lastError = `Incorrect password for "${file.name}". Please verify and try again.`;
-            addLog('WARN', 'IMPORTER', `Decryption failed for ${file.name}: ${err?.message || err}`);
           }
+          if (remember !== undefined) onVerified?.(password, remember);
+          passwords.add(password);
+          coursePasswordManager.setSessionPassword(batchCourseKey, password);
+          return;
+        } catch (error) {
+          if (!(error instanceof Error && error.message.startsWith('Incorrect password'))) throw error;
         }
       }
+    };
 
-      if (extracted && extracted.length > 0) {
-        discoveredFiles.push(...extracted);
-      }
+    if (is7z || isEncrypted) {
+      await unlock();
+
+      reportProgress(fileBase + 75 / files.length, `Verified ${i+1}/${files.length} · ${file.name}`);
       continue;
     }
 
@@ -885,71 +858,7 @@ export async function parseCourseArchives(
     } catch (zipErr: any) {
       // Fallback: If JSZip failed due to encrypted zip or unhandled compression, try 7z-wasm with course password
       if (zipErr?.message?.toLowerCase().includes('encrypted') || isEncrypted) {
-        let extractedFallback: DiscoveredArchiveFile[] | null = null;
-
-        // Try all candidate passwords (current course password + any remembered passwords from other courses)
-        const candidatePasswords = [
-          ...(currentCoursePassword ? [currentCoursePassword] : []),
-          ...coursePasswordManager.getKnownPasswords().filter((p) => p !== currentCoursePassword),
-        ];
-
-        for (const candidate of candidatePasswords) {
-          try {
-            reportProgress(fileBase + (0.3 / files.length) * 75, `[Queue ${i + 1}/${files.length}] Auto-unlocking "${file.name}" with saved password...`);
-            extractedFallback = await extractWith7zWasm(file, archiveBaseName, candidate);
-            currentCoursePassword = candidate;
-            coursePasswordManager.setSessionPassword(batchCourseKey, candidate);
-            coursePasswordManager.rememberPasswordGlobally(candidate);
-            if (courseId) {
-              coursePasswordManager.aliasCourse(batchCourseKey, courseId);
-            }
-            addLog('INFO', 'IMPORTER', `Archive "${file.name}" automatically decrypted using remembered password.`);
-            break;
-          } catch {}
-        }
-
-        if (!extractedFallback) {
-          let attempt = 0;
-          let lastError: string | undefined = undefined;
-
-          while (true) {
-            attempt++;
-            if (!onPasswordRequired) {
-              throw new Error(`Archive "${file.name}" is password-protected. Password required.`);
-            }
-            const entered = await coursePasswordManager.getCoursePassword(batchCourseKey, {
-              partName: file.name,
-              forceReprompt: attempt > 1 || (!!lastError && !!currentCoursePassword),
-              errorMessage: lastError,
-              promptFn: async (ctx) => {
-                return onPasswordRequired(ctx.partName || file.name, ctx.attemptCount, ctx.errorMessage);
-              },
-            });
-
-            if (!entered) {
-              addLog('INFO', 'IMPORTER', `Password entry cancelled for: ${file.name}`);
-              break;
-            }
-
-            try {
-              reportProgress(fileBase + (0.5 / files.length) * 75, `[Queue ${i + 1}/${files.length}] Decrypting: ${file.name}...`);
-              extractedFallback = await extractWith7zWasm(file, archiveBaseName, entered);
-              currentCoursePassword = entered;
-              coursePasswordManager.setSessionPassword(batchCourseKey, entered);
-              coursePasswordManager.rememberPasswordGlobally(entered);
-              if (courseId) {
-                coursePasswordManager.aliasCourse(batchCourseKey, courseId);
-              }
-              break;
-            } catch (err: any) {
-              lastError = `Incorrect password for "${file.name}". Please verify and try again.`;
-            }
-          }
-        }
-
-        if (extractedFallback) {
-          discoveredFiles.push(...extractedFallback);
-        }
+        await unlock();
       } else {
         throw zipErr;
       }
@@ -1123,7 +1032,7 @@ export function processDiscoveredFiles(files: DiscoveredArchiveFile[], fallbackT
         for (const [k, v] of lessonMap.entries()) {
           if (v.position === parsedLes.position) {
             const hasMedia = v.files.some((item) => item.type === 'video' || item.type === 'audio');
-            const isCompanion = ['rich_text', 'document', 'link', 'code', 'asset'].includes(f.fileType);
+            const isCompanion = ['rich_text', 'document', 'presentation', 'link', 'code', 'asset'].includes(f.fileType);
             if ((hasMedia && isCompanion) || k === groupKey || k.includes(groupKey) || groupKey.includes(k)) {
               targetKey = k;
               break;
@@ -1277,6 +1186,8 @@ export async function commitImportedCourse(params: {
   }
   totalFiles = Math.max(1, totalFiles);
 
+  const extractionStarted = performance.now();
+  let bytesWritten = 0;
   let currentFileIdx = 0;
   let maxReportedPct = 0;
 
@@ -1314,8 +1225,13 @@ export async function commitImportedCourse(params: {
 
         const normalizedPath = fileItem.path.replace(/\\/g, '/');
 
-        if (fileItem.type === 'video' || fileItem.type === 'audio') {
-          // Get blob from getData, zipEntry, or rawFile with smooth real-time progress
+        if (
+          fileItem.type === 'video' ||
+          fileItem.type === 'audio' ||
+          fileItem.type === 'document' ||
+          fileItem.type === 'presentation' ||
+          fileItem.type === 'asset'
+        ) {
           let blob: Blob;
           if (fileItem.getData) {
             blob = await fileItem.getData();
@@ -1336,58 +1252,57 @@ export async function commitImportedCourse(params: {
 
           const fileBlobSize = blob.size;
           await saveMediaFile(courseId, normalizedPath, blob, fileItem.mimeType, targetStorage, targetBaseMountPath);
+          bytesWritten += fileBlobSize;
+          const speed = bytesWritten / 1048.576 / (performance.now() - extractionStarted);
+          reportProgress(fileBase + fileSpan, `Saved ${currentFileIdx + 1}/${totalFiles} · ${fileItem.filename} · ${speed.toFixed(1)} MiB/s`);
           blob = null as any; // Release blob buffer immediately to prevent heap exhaustion
           delete (fileItem as any).rawFile;
           delete (fileItem as any).zipEntry;
           delete (fileItem as any).getData;
           currentFileIdx++;
 
+          const blockType: ContentBlockData['type'] =
+            fileItem.type === 'video' || fileItem.type === 'audio'
+              ? 'video'
+              : fileItem.type === 'presentation'
+              ? 'presentation'
+              : fileItem.type === 'document'
+              ? 'document'
+              : 'downloadable_asset';
+
           blocks.push({
             id: `blk-${Date.now()}-${sIdx}-${lIdx}-${blockPos++}`,
-            type: 'video',
+            type: blockType,
             position: blockPos,
-            title: les.title,
+            title: fileItem.type === 'video' || fileItem.type === 'audio' ? les.title : fileItem.filename,
             src: `vault-media://${courseId}/${normalizedPath}`,
             filename: fileItem.filename,
             fileSizeBytes: fileItem.sizeBytes || fileBlobSize,
             mimeType: fileItem.mimeType,
           });
-        } else if (fileItem.type === 'document') {
-          let blob: Blob;
-          if (fileItem.getData) {
-            blob = await fileItem.getData();
-          } else if (fileItem.zipEntry) {
-            blob = await fileItem.zipEntry.async('blob', (metadata) => {
-              const subPercent = (metadata.percent / 100) * fileSpan;
-              reportProgress(
-                fileBase + subPercent,
-                `Extracting ${fileItem.filename} (${Math.round(metadata.percent)}%)...`
-              );
-            });
-          } else if (fileItem.rawFile) {
-            blob = fileItem.rawFile;
-          } else {
-            currentFileIdx++;
-            continue;
-          }
-
-          const docBlobSize = blob.size;
-          await saveMediaFile(courseId, normalizedPath, blob, fileItem.mimeType, targetStorage, targetBaseMountPath);
-          blob = null as any; // Release blob buffer immediately to prevent heap exhaustion
-          delete (fileItem as any).rawFile;
-          delete (fileItem as any).zipEntry;
-          delete (fileItem as any).getData;
+        } else if (fileItem.type === 'code') {
           currentFileIdx++;
+          let text = fileItem.content;
+          if (!text && fileItem.getData) {
+            const b = await fileItem.getData();
+            text = await b.text();
+          } else if (!text && fileItem.zipEntry) {
+            text = await fileItem.zipEntry.async('text');
+          } else if (!text && fileItem.rawFile) {
+            text = await fileItem.rawFile.text();
+          }
+          const extMatch = fileItem.filename.toLowerCase().match(/\.([^.]+)$/);
+          const codeLang = extMatch?.[1] || 'plaintext';
 
           blocks.push({
             id: `blk-${Date.now()}-${sIdx}-${lIdx}-${blockPos++}`,
-            type: 'document',
+            type: 'code_snippet',
             position: blockPos,
             title: fileItem.filename,
-            src: `vault-media://${courseId}/${normalizedPath}`,
+            code: text || '',
+            language: codeLang,
             filename: fileItem.filename,
-            fileSizeBytes: fileItem.sizeBytes || docBlobSize,
-            mimeType: fileItem.mimeType,
+            fileSizeBytes: fileItem.sizeBytes,
           });
         } else if (fileItem.type === 'rich_text') {
           currentFileIdx++;
