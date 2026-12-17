@@ -2,9 +2,7 @@ name: Build downloads
 on:
   workflow_dispatch:
   push:
-    branches: ['fix/**', 'release/**']
-    paths: ['.github/workflows/downloads.yml']
-    tags: ['v*']
+    tags: ['v*-rc.*']
 permissions:
   contents: read
 jobs:
@@ -32,6 +30,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:packages
+      - run: pnpm typecheck
+      - run: pnpm test
       - if: matrix.target != 'android'
         run: pnpm build:desktop
       - if: matrix.target != 'android'
@@ -51,7 +51,8 @@ jobs:
           zip -qr ../../../CourseNest-Web.zip . -x '*.map'
           cd ../../android
           pnpm exec cap add android
-          sed -i -E 's/versionCode [0-9]+/versionCode 6/; s/versionName "[^"]+"/versionName "2.1.0"/' android/app/build.gradle
+          version=$(node -p "require('./package.json').version")
+          sed -i -E "s/versionCode [0-9]+/versionCode $((1000 + GITHUB_RUN_NUMBER))/; s/versionName \"[^\"]+\"/versionName \"$version\"/" android/app/build.gradle
           cd android
           bash gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../../../CourseNest-Android-debug.apk
@@ -68,3 +69,31 @@ jobs:
             apps/desktop/release/*.deb
             apps/desktop/release/*.dmg
             apps/desktop/release/*.zip
+  preview:
+    if: startsWith(github.ref, 'refs/tags/v') && contains(github.ref, '-rc.')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Verify package set and publish preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir downloads
+          find artifacts -type f -exec cp {} downloads/ \;
+          cd downloads
+          for ext in AppImage deb dmg exe apk zip; do
+            test -s "$(find . -name "*.$ext" -print -quit)"
+          done
+          test -s CourseNest-Web.zip
+          unzip -tq CourseNest-Web.zip
+          unzip -tq CourseNest-Android-debug.apk
+          dpkg-deb --info ./*.deb
+          sha256sum * > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "CourseNest $GITHUB_REF_NAME" \
+            --notes "Preview for testing. Back up your library before installing. Desktop builds are unsigned and the Android APK is debug-signed. The macOS build targets Apple Silicon. Serve the extracted Web ZIP over HTTP. Includes registered-drive refresh, course-scoped encrypted ZIP import and Manga as the default theme. See docs/testing.md in this tag for device checks."
