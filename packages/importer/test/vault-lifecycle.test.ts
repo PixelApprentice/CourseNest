@@ -13,27 +13,16 @@ function resolveCourseStorageDir(baseDir: string, courseId: string): string {
 }
 
 describe('Storage & Vault Lifecycle Regressions', () => {
-  it('prevents nested coursenest_courses when user selects existing CourseNest_courses directory', () => {
-    const userSelectedPath = '/run/media/salahudin/external hd/CourseNest_courses';
-    const courseId = 'course-react-101';
-    const resolvedDir = resolveCourseStorageDir(userSelectedPath, courseId);
+  const driveRoot = process.platform === 'win32' ? 'E:\\External HD' : '/media/External HD';
+  const courseId = 'course-react-101';
+  const library = path.join(driveRoot, 'CourseNest_courses');
 
-    // Should NOT be /run/media/salahudin/external hd/CourseNest_courses/coursenest_courses/course-react-101
-    assert.equal(
-      resolvedDir,
-      '/run/media/salahudin/external hd/CourseNest_courses/course-react-101'
-    );
+  it('uses an existing CourseNest_courses directory without nesting another copy', () => {
+    assert.equal(resolveCourseStorageDir(library, courseId), path.join(library, courseId));
   });
 
-  it('creates CourseNest_courses when user selects the external drive root', () => {
-    const driveRoot = '/run/media/salahudin/external hd';
-    const courseId = 'course-react-101';
-    const resolvedDir = resolveCourseStorageDir(driveRoot, courseId);
-
-    assert.equal(
-      resolvedDir,
-      '/run/media/salahudin/external hd/CourseNest_courses/course-react-101'
-    );
+  it('adds the library directory when the external drive root is selected', () => {
+    assert.equal(resolveCourseStorageDir(driveRoot, courseId), path.join(library, courseId));
   });
 
   it('preserves empty course vault when all courses are deleted', () => {
