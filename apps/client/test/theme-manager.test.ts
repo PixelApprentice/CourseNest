@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const esbuild = require(require.resolve('esbuild', { paths: [process.cwd(), resolve('apps/client')] }));
+const esbuild = require(require.resolve('esbuild', { paths: [import.meta.dirname] }));
 
 function createMockStorage() {
   const store = new Map<string, string>();
@@ -117,7 +117,7 @@ describe('Two-Axis Theme Polarity (Task 4)', () => {
 
     const outFile = join(tempDir, 'themeManager.mjs');
     await esbuild.build({
-      entryPoints: [resolve('apps/client/src/lib/themeManager.ts')],
+      entryPoints: [resolve(import.meta.dirname, '../src/lib/themeManager.ts')],
       bundle: true,
       format: 'esm',
       platform: 'neutral',

@@ -12,6 +12,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
+    "test": "node --test --experimental-strip-types test/external-mounts.test.ts test/native-extractor.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.node.json",
     "clean": "rm -rf dist dist-electron out",
     "pack": "electron-builder --dir",

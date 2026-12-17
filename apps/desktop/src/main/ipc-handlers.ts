@@ -18,7 +18,7 @@ import {
   type DetailedProgressRecord,
   type VolumeRegistryRecord,
 } from './database.js';
-import { discoverExternalMounts } from './external-mounts.js';
+import { discoverExternalMounts, resolveCourseStorageDir } from './external-mounts.js';
 import { extractArchiveWithNativeTools } from './native-extractor.js';
 
 const execFileAsync = promisify(execFile);
@@ -68,22 +68,6 @@ function validatePathBoundary(targetPath: string): string {
     throw new Error(`Access denied: path "${targetPath}" is outside authorized storage directories`);
   }
   return resolvedPath;
-}
-
-function resolveCourseStorageDir(baseDir: string, courseId: string): string {
-  const normBase = resolve(baseDir);
-  const baseName = basename(normBase).toLowerCase();
-  // If user selected an existing course directory or CourseNest directly, avoid nested CourseNest/CourseNest
-  if (baseName === 'coursenest' || baseName === 'coursenest_courses') {
-    return join(normBase, courseId);
-  }
-  if (existsSync(join(normBase, 'CourseNest'))) {
-    return join(normBase, 'CourseNest', courseId);
-  }
-  if (existsSync(join(normBase, 'CourseNest_courses'))) {
-    return join(normBase, 'CourseNest_courses', courseId);
-  }
-  return join(normBase, 'CourseNest', courseId);
 }
 
 function getSystemMountRoots(): string[] {

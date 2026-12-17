@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const esbuild = require(require.resolve('esbuild', { paths: [process.cwd(), resolve('apps/client')] }));
+const esbuild = require(require.resolve('esbuild', { paths: [import.meta.dirname] }));
 
 function createMockStorage() {
   const store = new Map<string, string>();
@@ -76,7 +76,7 @@ describe('Vault Reconciliation & Shared Poller Consolidation (Task 1)', () => {
 
     const outFile = join(tempDir, 'courseStore.mjs');
     await esbuild.build({
-      entryPoints: [resolve('apps/client/src/lib/courseStore.ts')],
+      entryPoints: [resolve(import.meta.dirname, '../src/lib/courseStore.ts')],
       bundle: true,
       format: 'esm',
       platform: 'neutral',

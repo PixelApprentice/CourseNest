@@ -1,30 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import path from 'node:path';
-
-// Mirror of resolveCourseStorageDir logic in ipc-handlers.ts
-function resolveCourseStorageDir(baseDir: string, courseId: string): string {
-  const normBase = path.resolve(baseDir);
-  const baseName = path.basename(normBase).toLowerCase();
-  if (baseName === 'coursenest_courses') {
-    return path.join(normBase, courseId);
-  }
-  return path.join(normBase, 'CourseNest_courses', courseId);
-}
 
 describe('Storage & Vault Lifecycle Regressions', () => {
-  const driveRoot = process.platform === 'win32' ? 'E:\\External HD' : '/media/External HD';
-  const courseId = 'course-react-101';
-  const library = path.join(driveRoot, 'CourseNest_courses');
-
-  it('uses an existing CourseNest_courses directory without nesting another copy', () => {
-    assert.equal(resolveCourseStorageDir(library, courseId), path.join(library, courseId));
-  });
-
-  it('adds the library directory when the external drive root is selected', () => {
-    assert.equal(resolveCourseStorageDir(driveRoot, courseId), path.join(library, courseId));
-  });
-
   it('preserves empty course vault when all courses are deleted', () => {
     // Simulating localStorage behavior
     const mockStorage: Record<string, string> = {

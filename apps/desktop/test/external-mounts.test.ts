@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   discoverExternalMounts,
+  resolveCourseStorageDir,
   inspectMountCourseFolders,
 } from '../src/main/external-mounts.ts';
 
@@ -17,6 +18,21 @@ describe('External Mount Discovery & CourseNest/ Probing (Task 3)', () => {
 
   afterEach(() => {
     rmSync(tempRoot, { recursive: true, force: true });
+  });
+
+  it('creates paths under CourseNest on a fresh drive', () => {
+    const root = join(tempRoot, 'External HD');
+    assert.equal(resolveCourseStorageDir(root, 'lesson'), join(root, 'CourseNest', 'lesson'));
+  });
+
+  it('keeps a legacy library and avoids nesting either library name', () => {
+    const legacy = join(tempRoot, 'CourseNest_courses');
+    mkdirSync(legacy);
+    assert.equal(resolveCourseStorageDir(tempRoot, 'lesson'), join(legacy, 'lesson'));
+    for (const name of ['CourseNest', 'CourseNest_courses']) {
+      const root = join(tempRoot, name);
+      assert.equal(resolveCourseStorageDir(root, 'lesson'), join(root, 'lesson'));
+    }
   });
 
   it('detects courses under <Mount>/CourseNest/ alongside legacy CourseNest_courses/', async () => {

@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const esbuild = require(require.resolve('esbuild', { paths: [process.cwd(), resolve('apps/client')] }));
+const esbuild = require(require.resolve('esbuild', { paths: [import.meta.dirname] }));
 
 describe('Platform Storage Facade (Electron / Capacitor Android / Web) (Task 9)', () => {
   let tempDir: string;
@@ -17,7 +17,7 @@ describe('Platform Storage Facade (Electron / Capacitor Android / Web) (Task 9)'
     tempDir = mkdtempSync(join(tmpdir(), 'coursenest-platform-test-'));
     const outFile = join(tempDir, 'platformStorage.mjs');
     await esbuild.build({
-      entryPoints: [resolve('apps/client/src/lib/platformStorage.ts')],
+      entryPoints: [resolve(import.meta.dirname, '../src/lib/platformStorage.ts')],
       bundle: true,
       format: 'esm',
       platform: 'neutral',

@@ -1,6 +1,22 @@
 import { existsSync, constants } from 'fs';
 import { access, readdir, realpath } from 'fs/promises';
-import { join } from 'path';
+import { basename, join, resolve } from 'path';
+
+export function resolveCourseStorageDir(baseDir: string, courseId: string): string {
+  const normBase = resolve(baseDir);
+  const baseName = basename(normBase).toLowerCase();
+  // If user selected an existing course directory or CourseNest directly, avoid nested CourseNest/CourseNest
+  if (baseName === 'coursenest' || baseName === 'coursenest_courses') {
+    return join(normBase, courseId);
+  }
+  if (existsSync(join(normBase, 'CourseNest'))) {
+    return join(normBase, 'CourseNest', courseId);
+  }
+  if (existsSync(join(normBase, 'CourseNest_courses'))) {
+    return join(normBase, 'CourseNest_courses', courseId);
+  }
+  return join(normBase, 'CourseNest', courseId);
+}
 
 export interface ExternalMountInfo {
   path: string;
