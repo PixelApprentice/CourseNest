@@ -41,7 +41,7 @@ export function CourseCard({
 
   return (
     <div
-      className={`group relative rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] hover:border-[var(--cn-border-highlight)] transition-[border-color,box-shadow,transform] duration-150 ease-out hover:-translate-y-0.5 overflow-hidden flex ${
+      className={`course-card group relative rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] hover:border-[var(--cn-border-highlight)] transition-[border-color,box-shadow,transform] duration-150 ease-out hover:-translate-y-0.5 overflow-hidden flex ${
         viewMode === 'list' ? 'flex-col sm:flex-row sm:items-center p-4 sm:p-5 gap-4 sm:gap-6' : 'flex-col'
       }`}
     >
@@ -79,12 +79,12 @@ export function CourseCard({
 
           {course.storageTier === 'external' ? (
             !course.storageStatus || course.storageStatus === 'Checking' ? (
-              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-mono font-medium bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-text-muted)] shadow-xs animate-pulse">
+              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-text-secondary)] shadow-xs animate-pulse">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--cn-text-muted)]" />
                 <span>CHECKING STORAGE...</span>
               </div>
             ) : course.isExternalMissing ? (
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-[var(--cn-warning-tint)] border border-[var(--cn-warning)]/40 text-[var(--cn-warning)] shadow-xs animate-pulse">
+              <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[var(--cn-warning-tint)] border border-[var(--cn-warning)]/40 text-[var(--cn-warning)] shadow-xs animate-pulse">
                 <IconAlertTriangle size={11} className="text-[var(--cn-warning)]" />
                 <span>
                   {course.storageStatus === 'Drive disconnected'
@@ -99,13 +99,13 @@ export function CourseCard({
                 </span>
               </div>
             ) : (
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-mono font-bold bg-[var(--cn-primary-tint)] border border-[var(--cn-primary)]/40 text-[var(--cn-primary)] shadow-xs">
+              <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[var(--cn-primary-tint)] border border-[var(--cn-primary)]/40 text-[var(--cn-primary)] shadow-xs">
                 <IconDeviceFloppy size={11} className="text-[var(--cn-primary)]" />
                 <span>REMOVABLE HDD • AVAILABLE</span>
               </div>
             )
           ) : (
-            <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-success)] shadow-xs">
+            <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-success)] shadow-xs">
               <IconCircleCheck size={12} className="text-[var(--cn-success)]" />
               <span>OFFLINE VAULT</span>
             </div>
@@ -113,17 +113,17 @@ export function CourseCard({
         </div>
 
         {/* Course Info Preview */}
-        <div className="relative z-10 flex items-end justify-between">
-          <div>
-            <span className="text-[10px] uppercase tracking-wider font-semibold text-[var(--cn-text-muted)] font-mono">
+        <div className="relative z-10 flex items-end justify-between gap-2">
+          <div className={`min-w-0 ${course.thumbnailUrl ? 'px-2 py-1 rounded-md bg-black/60 backdrop-blur-xs text-white' : ''}`}>
+            <span className={`text-[11px] uppercase tracking-wider font-semibold font-mono block truncate ${course.thumbnailUrl ? 'text-white/80' : 'text-[var(--cn-text-muted)]'}`}>
               {course.subject || 'Course'}
             </span>
-            <p className="text-xs font-medium text-[var(--cn-text-secondary)]">
+            <p className={`text-xs font-medium truncate ${course.thumbnailUrl ? 'text-white' : 'text-[var(--cn-text-secondary)]'}`}>
               {course.instructorName}
             </p>
           </div>
 
-          <div className="text-[10px] font-mono text-[var(--cn-text-muted)] flex items-center gap-1">
+          <div className={`text-[11px] font-mono flex items-center gap-1 shrink-0 ${course.thumbnailUrl ? 'px-2 py-0.5 rounded-md bg-black/60 text-white' : 'text-[var(--cn-text-muted)]'}`}>
             <IconClock size={12} />
             <span>
               {course.estimatedDurationMinutes 
@@ -146,7 +146,7 @@ export function CourseCard({
           </p>
 
           {course.isExternalMissing && (
-            <div className="mt-2.5 p-2 rounded-lg bg-[var(--cn-warning-tint)] border border-[var(--cn-warning)]/30 text-[10.5px] font-mono text-[var(--cn-warning)] flex items-center gap-1.5">
+            <div className="mt-2.5 p-2 rounded-lg bg-[var(--cn-warning-tint)] border border-[var(--cn-warning)]/30 text-[11px] font-mono text-[var(--cn-warning)] flex items-center gap-1.5">
               <IconAlertTriangle size={13} className="shrink-0" />
               <span className="truncate">
                 {course.storageStatus === 'Drive disconnected'

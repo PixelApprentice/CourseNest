@@ -24,7 +24,7 @@ async function main() {
   console.log('Navigating to Open-Source Landing Page with PDF Tab active...');
   await page.goto('http://127.0.0.1:5173/welcome', { waitUntil: 'networkidle' });
   await page.waitForTimeout(500);
-  await page.click('button:has-text("Mozilla PDF.js Reader")');
+  await page.click('button:has-text("Document & PDF Reader")');
   await page.waitForTimeout(1000);
   await page.screenshot({ path: path.join(outDir, '11_pdf_js_document_reader.png') });
   console.log('Captured 11_pdf_js_document_reader.png');

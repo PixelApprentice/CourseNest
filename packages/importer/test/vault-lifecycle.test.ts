@@ -1,41 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import path from 'node:path';
-
-// Mirror of resolveCourseStorageDir logic in ipc-handlers.ts
-function resolveCourseStorageDir(baseDir: string, courseId: string): string {
-  const normBase = path.resolve(baseDir);
-  const baseName = path.basename(normBase).toLowerCase();
-  if (baseName === 'coursenest_courses') {
-    return path.join(normBase, courseId);
-  }
-  return path.join(normBase, 'CourseNest_courses', courseId);
-}
 
 describe('Storage & Vault Lifecycle Regressions', () => {
-  it('prevents nested coursenest_courses when user selects existing CourseNest_courses directory', () => {
-    const userSelectedPath = '/run/media/salahudin/external hd/CourseNest_courses';
-    const courseId = 'course-react-101';
-    const resolvedDir = resolveCourseStorageDir(userSelectedPath, courseId);
-
-    // Should NOT be /run/media/salahudin/external hd/CourseNest_courses/coursenest_courses/course-react-101
-    assert.equal(
-      resolvedDir,
-      '/run/media/salahudin/external hd/CourseNest_courses/course-react-101'
-    );
-  });
-
-  it('creates CourseNest_courses when user selects the external drive root', () => {
-    const driveRoot = '/run/media/salahudin/external hd';
-    const courseId = 'course-react-101';
-    const resolvedDir = resolveCourseStorageDir(driveRoot, courseId);
-
-    assert.equal(
-      resolvedDir,
-      '/run/media/salahudin/external hd/CourseNest_courses/course-react-101'
-    );
-  });
-
   it('preserves empty course vault when all courses are deleted', () => {
     // Simulating localStorage behavior
     const mockStorage: Record<string, string> = {

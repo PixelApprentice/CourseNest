@@ -84,6 +84,9 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.62.0
         version: 5.104.5(@types/react@19.3.0)(react@19.3.1)
+      '@zip.js/zip.js':
+        specifier: ^2.27.0
+        version: 2.27.0
       clsx:
         specifier: ^2.1.0
         version: 2.1.1
@@ -1096,6 +1099,10 @@ packages:
   '@xmldom/xmldom@0.9.12':
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
     engines: {node: '>=14.6'}
+
+  '@zip.js/zip.js@2.27.0':
+    resolution: {integrity: sha512-l+MBRJNN6a4wt2sVc/8Hl9kh/RqI2N9XZ1YxjB9o9OoJR8dTQpLITZrxYWfBe3cTYAIPhhe7rGLtcv/0A02LPg==}
+    engines: {bun: '>=0.7.0', deno: '>=1.0.0', node: '>=18.0.0'}
 
   abbrev@1.1.1:
     resolution: {integrity: sha512-nne9/IiQ/hzIhY6pdDnbBtz7DjPTKrY00P/zvPSm5pOFkl6xuGrGnXn/VtTNNfNtAfZ9/1RtehkszU9qcTii0Q==}
@@ -3829,6 +3836,8 @@ snapshots:
       - supports-color
 
   '@xmldom/xmldom@0.9.12': {}
+
+  '@zip.js/zip.js@2.27.0': {}
 
   abbrev@1.1.1: {}
 

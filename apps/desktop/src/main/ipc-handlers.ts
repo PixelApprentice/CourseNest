@@ -2,7 +2,7 @@ import { ipcMain, dialog, app, Notification, BrowserWindow, shell, safeStorage }
 import { join, resolve, dirname, basename, relative } from 'path';
 import { readFile, stat, readdir, access, writeFile, mkdir, rm, readlink } from 'fs/promises';
 import { constants, existsSync, readFileSync } from 'fs';
-import { execFile, spawnSync } from 'child_process';
+import { execFile } from 'child_process';
 import { promisify } from 'util';
 import {
   saveDetailedProgressDb,
@@ -12,13 +12,14 @@ import {
   saveEncryptedCoursePassword,
   getEncryptedCoursePassword,
   deleteEncryptedCoursePassword,
-  getAllEncryptedCoursePasswords,
   deleteCourseSqliteData,
   saveEncryptedAppSecret,
   getEncryptedAppSecret,
   type DetailedProgressRecord,
   type VolumeRegistryRecord,
 } from './database.js';
+import { discoverExternalMounts, resolveCourseStorageDir } from './external-mounts.js';
+import { extractArchiveWithNativeTools } from './native-extractor.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -67,22 +68,6 @@ function validatePathBoundary(targetPath: string): string {
     throw new Error(`Access denied: path "${targetPath}" is outside authorized storage directories`);
   }
   return resolvedPath;
-}
-
-function resolveCourseStorageDir(baseDir: string, courseId: string): string {
-  const normBase = resolve(baseDir);
-  const baseName = basename(normBase).toLowerCase();
-  // If user selected an existing course directory or CourseNest directly, avoid nested CourseNest/CourseNest
-  if (baseName === 'coursenest' || baseName === 'coursenest_courses') {
-    return join(normBase, courseId);
-  }
-  if (existsSync(join(normBase, 'CourseNest'))) {
-    return join(normBase, 'CourseNest', courseId);
-  }
-  if (existsSync(join(normBase, 'CourseNest_courses'))) {
-    return join(normBase, 'CourseNest_courses', courseId);
-  }
-  return join(normBase, 'CourseNest', courseId);
 }
 
 function getSystemMountRoots(): string[] {
@@ -497,7 +482,8 @@ export function registerIpcHandlers(): void {
     'storage:saveCoursePassword',
     async (_event, params: { courseId: string; password: string }) => {
       try {
-        if (!safeStorage.isEncryptionAvailable()) {
+        if (!safeStorage.isEncryptionAvailable() ||
+          (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) {
           return { success: false, error: 'OS safeStorage encryption unavailable' };
         }
         const encrypted = safeStorage.encryptString(params.password);
@@ -527,25 +513,6 @@ export function registerIpcHandlers(): void {
       return { success: true };
     } catch (err: any) {
       return { success: false, error: err?.message };
-    }
-  });
-
-  ipcMain.handle('storage:getAllSavedCoursePasswords', async () => {
-    try {
-      if (!safeStorage.isEncryptionAvailable()) return [];
-      const encList = getAllEncryptedCoursePasswords();
-      const decryptedList: string[] = [];
-      for (const encBase64 of encList) {
-        try {
-          const pass = safeStorage.decryptString(Buffer.from(encBase64, 'base64'));
-          if (pass && !decryptedList.includes(pass)) {
-            decryptedList.push(pass);
-          }
-        } catch {}
-      }
-      return decryptedList;
-    } catch {
-      return [];
     }
   });
 
@@ -1085,86 +1052,16 @@ export function registerIpcHandlers(): void {
     'storage:extractArchiveNative',
     async (_event, params: { archivePath: string; targetDir: string; password?: string }) => {
       const { archivePath, targetDir, password } = params;
-      const startTime = Date.now();
       try {
         const resolvedArchive = validatePathBoundary(archivePath);
         const resolvedTarget = validatePathBoundary(targetDir);
-        await mkdir(resolvedTarget, { recursive: true });
-
-        // Try fast native extractors in order: bsdtar / unzip / 7z
-        // 1. bsdtar (streaming directly from archive to disk, >150 MB/s)
-        try {
-          const args = ['-xf', resolvedArchive, '-C', resolvedTarget];
-          if (password) {
-            args.push('--passphrase', password);
-          }
-          const res = spawnSync('bsdtar', args, { encoding: 'utf-8', timeout: 120000 });
-          if (res.status === 0) {
-            const files = await readdir(resolvedTarget, { recursive: true });
-            return {
-              success: true,
-              extractedFiles: files.map((f) => f.toString()),
-              durationMs: Date.now() - startTime,
-            };
-          }
-        } catch {}
-
-        // 2. unzip (native on Linux / macOS)
-        try {
-          const args = ['-q', '-o'];
-          if (password) {
-            args.push('-P', password);
-          }
-          args.push(resolvedArchive, '-d', resolvedTarget);
-          const res = spawnSync('unzip', args, { encoding: 'utf-8', timeout: 120000 });
-          if (res.status === 0) {
-            const files = await readdir(resolvedTarget, { recursive: true });
-            return {
-              success: true,
-              extractedFiles: files.map((f) => f.toString()),
-              durationMs: Date.now() - startTime,
-            };
-          }
-        } catch {}
-
-        // 3. 7z / 7za
-        for (const cmd of ['7z', '7za', '7zr']) {
-          try {
-            const args = ['x', resolvedArchive, `-o${resolvedTarget}`, '-y'];
-            if (password) args.push(`-p${password}`);
-            const res = spawnSync(cmd, args, { encoding: 'utf-8', timeout: 120000 });
-            if (res.status === 0) {
-              const files = await readdir(resolvedTarget, { recursive: true });
-              return {
-                success: true,
-                extractedFiles: files.map((f) => f.toString()),
-                durationMs: Date.now() - startTime,
-              };
-            }
-          } catch {}
-        }
-
-        // If extraction failed, remove empty or partial staging directory to prevent orphaned folders
-        try {
-          if (existsSync(resolvedTarget)) {
-            const files = await readdir(resolvedTarget);
-            if (files.length === 0) {
-              await rm(resolvedTarget, { recursive: true, force: true });
-            }
-          }
-        } catch {}
-
-        return {
-          success: false,
-          extractedFiles: [],
-          error: 'No native extractor available or archive password incorrect',
-        };
+        return await extractArchiveWithNativeTools({
+          resolvedArchive,
+          resolvedTarget,
+          password,
+          resourcesPath: process.resourcesPath,
+        });
       } catch (err: any) {
-        try {
-          if (existsSync(targetDir)) {
-            await rm(targetDir, { recursive: true, force: true });
-          }
-        } catch {}
         return {
           success: false,
           extractedFiles: [],
@@ -1372,7 +1269,7 @@ export function registerIpcHandlers(): void {
 
     let courses: any[] = [];
     try {
-      const volumes = await queryAttachedVolumes();
+      const volumes = await getCachedAttachedVolumes();
       const volumeMap = new Map<string, AttachedVolume>();
       for (const v of volumes) {
         volumeMap.set(v.uuid, v);
@@ -1411,7 +1308,7 @@ export function registerIpcHandlers(): void {
           console.log(`[Volume Re-map] Volume ${vol.uuid} (${vol.label}) mount changed from "${oldMount}" to "${newMount}"`);
           for (let i = 0; i < courses.length; i++) {
             const c = courses[i];
-            if (c.storageTier === 'external' && (c.volumeUuid === vol.uuid || c.volumeLabel === vol.label || (c.externalMountPath && c.externalMountPath.startsWith(oldMount)))) {
+            if (c.storageTier === 'external' && (c.volumeUuid ? c.volumeUuid === vol.uuid : c.externalMountPath === oldMount)) {
               const rel = c.relativeCourseDir || (c.externalCourseDir ? relative(oldMount, c.externalCourseDir) : join('CourseNest_courses', c.id));
               const remappedDir = join(newMount, rel);
               courses[i] = {
@@ -1447,10 +1344,10 @@ export function registerIpcHandlers(): void {
           // Identify matching mounted volume
           let activeVol: AttachedVolume | undefined;
           if (c.volumeUuid) activeVol = volumeMap.get(c.volumeUuid);
-          if (!activeVol && c.volumeLabel) activeVol = volumes.find((v) => v.label === c.volumeLabel);
-          if (!activeVol && c.externalMountPath) activeVol = volumes.find((v) => c.externalMountPath!.startsWith(v.mountPath));
+          if (!activeVol && !c.volumeUuid && c.volumeLabel) activeVol = volumes.find((v) => v.label === c.volumeLabel);
+          if (!activeVol && !c.volumeUuid && c.externalMountPath) activeVol = volumes.find((v) => c.externalMountPath!.startsWith(v.mountPath));
 
-          let activeMount = activeVol ? activeVol.mountPath : (c.externalMountPath && existsSync(c.externalMountPath) ? c.externalMountPath : null);
+          let activeMount = activeVol ? activeVol.mountPath : (!c.volumeUuid && c.externalMountPath && existsSync(c.externalMountPath) ? c.externalMountPath : null);
           let targetDir: string | null = null;
 
           if (activeMount) {
@@ -1462,7 +1359,7 @@ export function registerIpcHandlers(): void {
             } else {
               targetDir = resolveCourseStorageDir(activeMount, c.id);
             }
-          } else if (c.externalCourseDir && existsSync(c.externalCourseDir)) {
+          } else if (!c.volumeUuid && c.externalCourseDir && existsSync(c.externalCourseDir)) {
             targetDir = c.externalCourseDir;
           }
 
@@ -1479,48 +1376,35 @@ export function registerIpcHandlers(): void {
                 isReachable = true;
                 newStatus = 'Available';
               }
-            } catch {}
-          }
-
-          // Fallback: If not reachable at targetDir, search across ALL attached volumes!
-          if (!isReachable) {
-            for (const vol of volumes) {
-              const candidates = [
-                c.relativeCourseDir ? join(vol.mountPath, c.relativeCourseDir) : null,
-                join(vol.mountPath, 'CourseNest', c.id),
-                c.externalCourseDir ? join(vol.mountPath, 'CourseNest', basename(c.externalCourseDir)) : null,
-                join(vol.mountPath, 'coursenest', c.id),
-                join(vol.mountPath, 'CourseNest_courses', c.id),
-                join(vol.mountPath, 'coursenest_courses', c.id),
-                join(vol.mountPath, c.id),
-              ].filter(Boolean) as string[];
-
-              for (const cand of candidates) {
-                try {
-                  await access(cand, constants.R_OK);
-                  const st = await stat(cand);
-                  if (st.isDirectory()) {
-                    targetDir = cand;
-                    activeMount = vol.mountPath;
-                    activeVol = vol;
-                    isReachable = true;
-                    newStatus = 'Available';
-                    allowedUserDirs.add(targetDir);
-                    allowedUserDirs.add(vol.mountPath);
-                    break;
-                  }
-                } catch {}
-              }
-              if (isReachable) break;
+            } catch (error: any) {
+              if (error.code === 'EACCES' || error.code === 'EPERM') newStatus = 'Permission denied';
             }
           }
 
-          if (!isReachable) {
-            const checkPath = targetDir || c.externalCourseDir || c.externalMountPath;
-            if (checkPath && isPathOnExternalMediaPattern(checkPath)) {
-              newStatus = 'Drive disconnected';
-            } else {
-              newStatus = 'Folder missing';
+          if (!isReachable && newStatus !== 'Permission denied') {
+            newStatus = activeMount ? 'Folder missing' : 'Drive disconnected';
+          }
+
+          if (isReachable && targetDir) {
+            try {
+              const manifest = JSON.parse(await readFile(join(targetDir, 'coursenest-manifest.json'), 'utf8'));
+              if (manifest.id !== c.id) {
+                isReachable = false;
+                newStatus = 'Folder missing';
+              } else if (Array.isArray(manifest.sections) && manifest.sections.length &&
+                manifest.sections.every((section: any) => section?.id && Array.isArray(section.lessons) &&
+                  section.lessons.every((lesson: any) => lesson?.id && Array.isArray(lesson.blocks))) &&
+                JSON.stringify(manifest.sections) !== JSON.stringify(c.sections)) {
+                c.sections = manifest.sections;
+                c.contentFingerprint = manifest.contentFingerprint ?? c.contentFingerprint;
+                catalogChanged = true;
+              }
+            } catch (error: any) {
+              // Legacy courses may lack manifests. Keep the last good catalog during partial writes.
+              if (error.code === 'EACCES') {
+                isReachable = false;
+                newStatus = 'Permission denied';
+              }
             }
           }
 
@@ -1649,100 +1533,9 @@ export function registerIpcHandlers(): void {
   });
 
   ipcMain.handle('storage:listExternalMounts', async () => {
-    const mounts: Array<{
-      path: string;
-      label: string;
-      isMounted: boolean;
-      hasCourses: boolean;
-      courseCount: number;
-    }> = [];
-
-    const rootsToProbe: string[] = [];
-    if (process.platform === 'linux') {
-      const user = process.env.USER || process.env.LOGNAME || '';
-      rootsToProbe.push('/media', '/run/media');
-      if (user) {
-        rootsToProbe.push(`/media/${user}`, `/run/media/${user}`);
-      }
-      rootsToProbe.push('/mnt');
-    } else if (process.platform === 'darwin') {
-      rootsToProbe.push('/Volumes');
-    } else if (process.platform === 'win32') {
-      for (let code = 68; code <= 90; code++) {
-        rootsToProbe.push(`${String.fromCharCode(code)}:\\`);
-      }
-    }
-
-    const checkedPaths = new Set<string>();
-
-    for (const root of rootsToProbe) {
-      try {
-        if (!existsSync(root)) continue;
-        const entries = await readdir(root, { withFileTypes: true });
-        for (const entry of entries) {
-          if (entry.isDirectory()) {
-            const mountPath = join(root, entry.name);
-            if (checkedPaths.has(mountPath)) continue;
-            checkedPaths.add(mountPath);
-
-            try {
-              await access(mountPath, constants.R_OK);
-              const coursesFolderCandidates = [
-                join(mountPath, 'CourseNest_courses'),
-                join(mountPath, 'coursenest_courses'),
-              ];
-              let hasCourses = false;
-              let courseCount = 0;
-
-              for (const folder of coursesFolderCandidates) {
-                if (existsSync(folder)) {
-                  hasCourses = true;
-                  const courseDirs = await readdir(folder, { withFileTypes: true });
-                  courseCount += courseDirs.filter((d) => d.isDirectory()).length;
-                }
-              }
-
-              mounts.push({
-                path: mountPath,
-                label: entry.name,
-                isMounted: true,
-                hasCourses,
-                courseCount,
-              });
-            } catch {}
-          }
-        }
-      } catch {}
-    }
-
-    if (configuredExternalMountPath && !mounts.some((m) => m.path === configuredExternalMountPath)) {
-      try {
-        await access(configuredExternalMountPath, constants.R_OK);
-        const coursesFolderCandidates = [
-          join(configuredExternalMountPath, 'CourseNest_courses'),
-          join(configuredExternalMountPath, 'coursenest_courses'),
-        ];
-        let hasCourses = false;
-        let courseCount = 0;
-
-        for (const folder of coursesFolderCandidates) {
-          if (existsSync(folder)) {
-            hasCourses = true;
-            const courseDirs = await readdir(folder, { withFileTypes: true });
-            courseCount += courseDirs.filter((d) => d.isDirectory()).length;
-          }
-        }
-        mounts.unshift({
-          path: configuredExternalMountPath,
-          label: configuredExternalMountPath.split(/[/\\]/).pop() || 'Configured External Mount',
-          isMounted: true,
-          hasCourses,
-          courseCount,
-        });
-      } catch {}
-    }
-
-    return mounts;
+    return await discoverExternalMounts({
+      configuredExternalMountPath,
+    });
   });
 
   // ── App Info ────────────────────────────────────────────────────────
@@ -1810,7 +1603,7 @@ export function registerIpcHandlers(): void {
     if (isVolumeMonitoring) return;
     isVolumeMonitoring = true;
     try {
-      const currentVolumes = await queryAttachedVolumes();
+      const currentVolumes = await getCachedAttachedVolumes(true);
       const currentUuids = new Set(currentVolumes.map((v) => v.uuid));
 
       // 1. Detect newly mounted volumes

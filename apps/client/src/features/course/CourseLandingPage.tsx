@@ -166,7 +166,7 @@ export function CourseLandingPage() {
                 />
                 <button
                   onClick={handleSaveTitle}
-                  className="p-2 rounded-lg bg-[var(--cn-primary)] text-white hover:bg-[var(--cn-primary-hover)] transition-colors"
+                  className="p-2 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] hover:bg-[var(--cn-primary-hover)] transition-colors"
                   title="Save Title"
                   aria-label="Save Title"
                 >
@@ -387,7 +387,7 @@ export function CourseLandingPage() {
                               <div
                                 className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
                                   isDone
-                                    ? 'bg-[var(--cn-primary)] border-[var(--cn-primary)] text-white'
+                                    ? 'bg-[var(--cn-primary)] border-[var(--cn-primary)] text-[var(--cn-primary-text)]'
                                     : 'border-[var(--cn-border)] text-[var(--cn-text-muted)] group-hover:border-[var(--cn-text-secondary)]'
                                 }`}
                               >

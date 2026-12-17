@@ -23,14 +23,17 @@ import {
   IconWand,
   IconArrowUp,
   IconArrowDown,
-  IconGripVertical
+  IconGripVertical,
+  IconAlertCircle,
 } from '@tabler/icons-react';
-import { 
-  addCourseToVault, 
-  type CourseData, 
-  type SectionData, 
-  type ContentBlockData 
+import {
+  addCourseToVault,
+  type CourseData,
+  type SectionData,
+  type ContentBlockData,
 } from '../../lib/courseStore';
+import { saveMediaFile } from '../../lib/mediaVault';
+import { getStorageConfig } from '../../lib/storageConfig';
 import { getYouTubeThumbnailUrl } from '../../lib/youtubeHelper';
 import { addLog } from '../../lib/logger';
 import { APP_VERSION } from '@coursenest/config';
@@ -45,6 +48,7 @@ interface DraftLesson {
   cloudStreamUrl: string;
   localFilename: string;
   localFileSizeBytes: number;
+  localFile?: File | null;
   richTextContent: string;
   codeSnippet: string;
   codeLanguage: string;
@@ -224,6 +228,8 @@ export function CourseStudioPage() {
   ]);
 
   const [isSaved, setIsSaved] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Auto-scan curriculum lessons to detect available title cover images (e.g. YouTube thumbnails or presentations)
   const detectedLessonsWithThumbnails = sections.flatMap((sec) =>
@@ -385,13 +391,37 @@ export function CourseStudioPage() {
     field: K,
     value: DraftLesson[K]
   ) => {
-    const updated = [...sections];
-    const sec = updated[secIndex];
-    if (!sec) return;
-    const les = sec.lessons[lesIndex];
-    if (!les) return;
-    les[field] = value;
-    setSections(updated);
+    setSections((prev) =>
+      prev.map((sec, sIdx) =>
+        sIdx === secIndex
+          ? {
+              ...sec,
+              lessons: sec.lessons.map((les, lIdx) =>
+                lIdx === lesIndex ? { ...les, [field]: value } : les
+              ),
+            }
+          : sec
+      )
+    );
+  };
+
+  const handleUpdateLessonPatch = (
+    secIndex: number,
+    lesIndex: number,
+    patch: Partial<DraftLesson>
+  ) => {
+    setSections((prev) =>
+      prev.map((sec, sIdx) =>
+        sIdx === secIndex
+          ? {
+              ...sec,
+              lessons: sec.lessons.map((les, lIdx) =>
+                lIdx === lesIndex ? { ...les, ...patch } : les
+              ),
+            }
+          : sec
+      )
+    );
   };
 
   // Template Scaffolding
@@ -469,140 +499,169 @@ export function CourseStudioPage() {
   };
 
   // Save to Local Vault
-  const handleSaveToVault = () => {
+  const handleSaveToVault = async () => {
+    setValidationError(null);
     if (!courseTitle.trim()) {
-      alert('Please enter a course title before publishing.');
+      setValidationError('Please enter a course title before publishing.');
       return;
     }
     const totalLessons = sections.reduce((acc, s) => acc + s.lessons.length, 0);
     if (totalLessons === 0) {
-      alert('Please add at least one lesson before publishing to the vault.');
+      setValidationError('Please add at least one lesson before publishing to the vault.');
       return;
     }
 
-    const courseId = `custom-course-${Date.now()}`;
-    const tags = tagsInput.split(',').map((t) => t.trim()).filter(Boolean);
+    setIsSaving(true);
+    try {
+      const courseId = `custom-course-${Date.now()}`;
+      const tags = tagsInput.split(',').map((t) => t.trim()).filter(Boolean);
+      const storageCfg = getStorageConfig();
 
-    const transformedSections: SectionData[] = sections.map((s, sIdx) => ({
-      id: s.id,
-      title: s.title,
-      description: s.description,
-      position: sIdx + 1,
-      estimatedDurationMinutes: s.lessons.reduce((acc, l) => acc + l.estimatedDurationMinutes, 0),
-      lessons: s.lessons.map((l, lIdx) => {
-        const blocks: ContentBlockData[] = [];
+      const transformedSections: SectionData[] = await Promise.all(
+        sections.map(async (s, sIdx) => ({
+          id: s.id,
+          title: s.title,
+          description: s.description,
+          position: sIdx + 1,
+          estimatedDurationMinutes: s.lessons.reduce((acc, l) => acc + l.estimatedDurationMinutes, 0),
+          lessons: await Promise.all(
+            s.lessons.map(async (l, lIdx) => {
+              const blocks: ContentBlockData[] = [];
 
-        // 1. Video or YouTube or Cloud Block
-        if (l.contentType === 'youtube' && l.youtubeUrl) {
-          blocks.push({
-            id: `blk-yt-${l.id}`,
-            type: 'video',
-            position: 1,
-            title: `${l.title} (YouTube)`,
-            src: l.youtubeUrl,
-            durationSeconds: l.estimatedDurationMinutes * 60,
-          });
-        } else if (l.contentType === 'cloud_stream' && l.cloudStreamUrl) {
-          blocks.push({
-            id: `blk-cloud-${l.id}`,
-            type: 'video',
-            position: 1,
-            title: `${l.title} (Cloud Stream)`,
-            src: l.cloudStreamUrl,
-            durationSeconds: l.estimatedDurationMinutes * 60,
-          });
-        } else if (l.contentType === 'pptx') {
-          blocks.push({
-            id: `blk-pptx-${l.id}`,
-            type: 'document',
-            position: 1,
-            title: l.localFilename || `${l.title} Slides.pptx`,
-            filename: l.localFilename || 'Presentation_Slides.pptx',
-            fileSizeBytes: l.localFileSizeBytes || 2800000,
-            content: l.richTextContent || 'Interactive slide deck presentation.',
-          });
-        }
+              // 1. Video or YouTube or Cloud or PPTX Block
+              if (l.contentType === 'youtube' && l.youtubeUrl) {
+                blocks.push({
+                  id: `blk-yt-${l.id}`,
+                  type: 'video',
+                  position: 1,
+                  title: `${l.title} (YouTube)`,
+                  src: l.youtubeUrl,
+                  durationSeconds: l.estimatedDurationMinutes * 60,
+                });
+              } else if (l.contentType === 'cloud_stream' && l.cloudStreamUrl) {
+                blocks.push({
+                  id: `blk-cloud-${l.id}`,
+                  type: 'video',
+                  position: 1,
+                  title: `${l.title} (Cloud Stream)`,
+                  src: l.cloudStreamUrl,
+                  durationSeconds: l.estimatedDurationMinutes * 60,
+                });
+              } else if (l.contentType === 'pptx') {
+                const resolvedName = l.localFilename || l.localFile?.name || `${l.title} Slides.pptx`;
+                let srcUri: string | undefined;
+                if (l.localFile) {
+                  const vaultPath = `slides/${l.id}/${resolvedName}`;
+                  await saveMediaFile(
+                    courseId,
+                    vaultPath,
+                    l.localFile,
+                    l.localFile.type || 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                    storageCfg.volumeType,
+                    storageCfg.externalMountPath
+                  );
+                  srcUri = `vault-media://${courseId}/${vaultPath}`;
+                }
+                blocks.push({
+                  id: `blk-pptx-${l.id}`,
+                  type: 'presentation',
+                  position: 1,
+                  title: resolvedName,
+                  src: srcUri,
+                  filename: resolvedName,
+                  fileSizeBytes: l.localFileSizeBytes || l.localFile?.size || 0,
+                  mimeType: l.localFile?.type || 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+                  content: l.richTextContent || l.description || 'Interactive slide deck presentation.',
+                });
+              }
 
-        // 2. Rich Text Lecture Notes Block
-        if (l.richTextContent) {
-          blocks.push({
-            id: `blk-text-${l.id}`,
-            type: 'rich_text',
-            position: blocks.length + 1,
-            title: 'Lecture Notes',
-            content: l.richTextContent,
-          });
-        }
+              // 2. Rich Text Lecture Notes Block
+              if (l.richTextContent) {
+                blocks.push({
+                  id: `blk-text-${l.id}`,
+                  type: 'rich_text',
+                  position: blocks.length + 1,
+                  title: 'Lecture Notes',
+                  content: l.richTextContent,
+                });
+              }
 
-        // 3. Code Block
-        if (l.codeSnippet) {
-          blocks.push({
-            id: `blk-code-${l.id}`,
-            type: 'code_snippet',
-            position: blocks.length + 1,
-            title: `${l.codeLanguage.toUpperCase()} Code Sample`,
-            code: l.codeSnippet,
-            language: l.codeLanguage,
-          });
-        }
+              // 3. Code Block
+              if (l.codeSnippet) {
+                blocks.push({
+                  id: `blk-code-${l.id}`,
+                  type: 'code_snippet',
+                  position: blocks.length + 1,
+                  title: `${l.codeLanguage.toUpperCase()} Code Sample`,
+                  code: l.codeSnippet,
+                  language: l.codeLanguage,
+                });
+              }
 
-        // Fallback rich text if empty
-        if (blocks.length === 0) {
-          blocks.push({
-            id: `blk-default-${l.id}`,
-            type: 'rich_text',
-            position: 1,
-            title: l.title,
-            content: l.description || 'Welcome to this unit.',
-          });
-        }
+              // Fallback rich text if empty
+              if (blocks.length === 0) {
+                blocks.push({
+                  id: `blk-default-${l.id}`,
+                  type: 'rich_text',
+                  position: 1,
+                  title: l.title,
+                  content: l.description || 'Welcome to this unit.',
+                });
+              }
 
-        return {
-          id: l.id,
-          sectionId: s.id,
-          title: l.title,
-          description: l.description || l.speakerNotes,
-          position: lIdx + 1,
-          estimatedDurationMinutes: l.estimatedDurationMinutes,
-          completionPolicy: 'all_blocks_completed',
-          isRequired: true,
-          blocks,
-        };
-      })
-    }));
+              return {
+                id: l.id,
+                sectionId: s.id,
+                title: l.title,
+                description: l.description || l.speakerNotes,
+                position: lIdx + 1,
+                estimatedDurationMinutes: l.estimatedDurationMinutes,
+                completionPolicy: 'all_blocks_completed',
+                isRequired: true,
+                blocks,
+              };
+            })
+          ),
+        }))
+      );
 
-    const totalMinutes = transformedSections.reduce((acc, s) => acc + s.estimatedDurationMinutes, 0);
+      const totalMinutes = transformedSections.reduce((acc, s) => acc + s.estimatedDurationMinutes, 0);
 
-    const newCourse: CourseData = {
-      id: courseId,
-      title: courseTitle,
-      description,
-      language: 'en',
-      instructorName,
-      subject,
-      tags,
-      estimatedDurationMinutes: totalMinutes,
-      thumbnailUrl: customCoverImage || undefined,
-      coverImageUrl: customCoverImage || undefined,
-      learningObjectives: [
-        'Master the foundational and advanced principles outlined in this curriculum',
-        'Analyze code snippets, slide presentations, and video lectures',
-        'Complete self-paced exercises stored in private local vault'
-      ],
-      version: APP_VERSION,
-      contentFingerprint: `sha256-custom-${Date.now()}`,
-      sections: transformedSections,
-      isImported: true,
-      addedAt: new Date().toISOString(),
-    };
+      const newCourse: CourseData = {
+        id: courseId,
+        title: courseTitle,
+        description,
+        language: 'en',
+        instructorName,
+        subject,
+        tags,
+        estimatedDurationMinutes: totalMinutes,
+        thumbnailUrl: customCoverImage || undefined,
+        coverImageUrl: customCoverImage || undefined,
+        learningObjectives: [
+          'Master the foundational and advanced principles outlined in this curriculum',
+          'Analyze code snippets, slide presentations, and video lectures',
+          'Complete self-paced exercises stored in private local vault'
+        ],
+        version: APP_VERSION,
+        contentFingerprint: `sha256-custom-${Date.now()}`,
+        sections: transformedSections,
+        isImported: true,
+        addedAt: new Date().toISOString(),
+      };
 
-    addCourseToVault(newCourse);
-    addLog('INFO', 'STORAGE', `Custom course created via Studio: "${courseTitle}" (${transformedSections.length} modules)`);
+      addCourseToVault(newCourse);
+      addLog('INFO', 'STORAGE', `Custom course created via Studio: "${courseTitle}" (${transformedSections.length} modules)`);
 
-    setIsSaved(true);
-    setTimeout(() => {
-      navigate(`/course/${courseId}`);
-    }, 800);
+      setIsSaved(true);
+      setTimeout(() => {
+        navigate(`/course/${courseId}`);
+      }, 600);
+    } catch (err) {
+      setValidationError(err instanceof Error ? err.message : 'Failed to save course to vault.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // Export JSON Manifest
@@ -640,7 +699,7 @@ export function CourseStudioPage() {
             <span>Back to Library</span>
           </button>
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-orange-500/10 text-orange-500 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] flex items-center justify-center shrink-0">
               <IconSparkles size={22} />
             </div>
             <div>
@@ -657,8 +716,9 @@ export function CourseStudioPage() {
         {/* Quick Action Buttons */}
         <div className="flex items-center gap-2.5 flex-wrap self-start sm:self-auto">
           <button
+            type="button"
             onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--cn-border)] bg-[var(--cn-surface)] text-xs font-semibold text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-subtle)] transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--cn-border)] bg-[var(--cn-surface)] text-xs font-semibold text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-subtle)] transition-colors shadow-xs cursor-pointer"
             title="Download Course Schema JSON"
           >
             <IconDownload size={14} />
@@ -666,14 +726,23 @@ export function CourseStudioPage() {
           </button>
 
           <button
+            type="button"
+            disabled={isSaving}
             onClick={handleSaveToVault}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] text-xs font-bold hover:bg-[var(--cn-primary-hover)] transition-[transform,background-color] active:scale-95 shadow-sm"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] text-xs font-bold hover:bg-[var(--cn-primary-hover)] transition-[transform,background-color] active:scale-95 shadow-sm disabled:opacity-60 cursor-pointer"
           >
             {isSaved ? <IconCheck size={15} /> : <IconDeviceFloppy size={15} />}
-            <span>{isSaved ? 'Saved to Vault!' : 'Save & Publish Course'}</span>
+            <span>{isSaved ? 'Saved to Vault!' : isSaving ? 'Saving...' : 'Save & Publish Course'}</span>
           </button>
         </div>
       </div>
+
+      {validationError && (
+        <div role="alert" className="p-3.5 rounded-xl border border-[var(--cn-danger)]/40 bg-[var(--cn-danger-tint)] text-[var(--cn-danger)] text-xs font-medium flex items-center gap-2">
+          <IconAlertCircle size={16} className="shrink-0" />
+          <span>{validationError}</span>
+        </div>
+      )}
 
       {/* Quick Template Picker Banner */}
       <div className="p-4 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface-subtle)] flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -833,7 +902,7 @@ export function CourseStudioPage() {
                   <button
                     type="button"
                     onClick={() => setCustomCoverImage('')}
-                    className="text-[11px] text-red-400 hover:text-red-300 transition-colors font-medium"
+                    className="text-[11px] text-[var(--cn-danger)] hover:opacity-80 transition-opacity font-medium cursor-pointer"
                   >
                     Reset Cover
                   </button>
@@ -850,19 +919,19 @@ export function CourseStudioPage() {
                   />
                 ) : (
                   <div className="p-4 text-center space-y-1.5 select-none">
-                    <span className="inline-block px-2 py-0.5 rounded bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] text-[10px] font-mono font-bold">
+                    <span className="inline-block px-2 py-0.5 rounded bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] text-[11px] font-mono font-bold">
                       {(subject || 'COURSE').toUpperCase()}
                     </span>
-                    <h4 className="text-xs font-bold text-[var(--cn-text-primary)] line-clamp-2 px-2">
+                    <p className="text-xs font-bold text-[var(--cn-text-primary)] line-clamp-2 px-2">
                       {courseTitle || 'Masterclass Title'}
-                    </h4>
-                    <p className="text-[10px] text-[var(--cn-text-muted)] font-mono">
+                    </p>
+                    <p className="text-[11px] text-[var(--cn-text-muted)] font-mono">
                       {instructorName || 'Instructor'} • {difficulty}
                     </p>
                   </div>
                 )}
 
-                <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/60 backdrop-blur-xs text-[9px] font-mono text-white/80">
+                <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/75 backdrop-blur-xs text-[11px] font-mono text-white">
                   {customCoverImage ? 'Custom Cover Active' : 'Default Title Preview'}
                 </div>
               </div>
@@ -875,14 +944,14 @@ export function CourseStudioPage() {
                 <button
                   type="button"
                   onClick={() => handleApplyDetectedThumbnail(firstDetectedThumbnail.thumbnailUrl!)}
-                  className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-medium hover:bg-red-500/20 transition-colors"
+                  className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-[var(--cn-danger-tint)] border border-[var(--cn-danger)]/30 text-[var(--cn-danger)] text-xs font-medium hover:opacity-90 transition-opacity cursor-pointer"
                   title="Extract high-resolution thumbnail from lecture video"
                 >
                   <div className="flex items-center gap-1.5 truncate">
-                    <IconBrandYoutube size={14} className="shrink-0 text-red-500" />
+                    <IconBrandYoutube size={14} className="shrink-0" />
                     <span className="truncate">Auto-Detect: Video Thumbnail</span>
                   </div>
-                  <span className="text-[10px] font-mono font-bold bg-red-500/20 px-1.5 py-0.5 rounded shrink-0">
+                  <span className="text-[11px] font-mono font-bold bg-[var(--cn-surface)]/80 px-1.5 py-0.5 rounded shrink-0">
                     Use as Title Card
                   </span>
                 </button>
@@ -1187,9 +1256,11 @@ export function CourseStudioPage() {
 
                           {section.lessons.length > 1 && (
                             <button
+                              type="button"
                               onClick={() => handleRemoveLesson(sIdx, lIdx)}
-                              className="p-1 text-[var(--cn-text-muted)] hover:text-red-400 rounded transition-colors"
+                              className="p-1 text-[var(--cn-text-muted)] hover:text-[var(--cn-danger)] rounded transition-colors cursor-pointer"
                               title="Delete Lesson"
+                              aria-label="Delete Lesson"
                             >
                               <IconTrash size={14} />
                             </button>
@@ -1199,15 +1270,15 @@ export function CourseStudioPage() {
 
                     {/* Lesson Content Type Selector Tabs */}
                     <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--cn-border)]/50">
-                      <span className="text-[10px] text-[var(--cn-text-muted)] uppercase font-mono mr-1">Content:</span>
+                      <span className="text-[11px] text-[var(--cn-text-muted)] uppercase font-mono mr-1">Content:</span>
                       
                       <button
                         type="button"
                         onClick={() => handleUpdateLesson(sIdx, lIdx, 'contentType', 'youtube')}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
                           lesson.contentType === 'youtube'
-                            ? 'bg-red-500/15 text-red-500 border border-red-500/30'
-                            : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text-primary)]'
+                            ? 'bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/40 font-semibold'
+                            : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-subtle)]'
                         }`}
                       >
                         <IconBrandYoutube size={13} />
@@ -1217,10 +1288,10 @@ export function CourseStudioPage() {
                       <button
                         type="button"
                         onClick={() => handleUpdateLesson(sIdx, lIdx, 'contentType', 'pptx')}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
                           lesson.contentType === 'pptx'
-                            ? 'bg-orange-500/15 text-orange-400 border border-orange-500/30'
-                            : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text-primary)]'
+                            ? 'bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/40 font-semibold'
+                            : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-subtle)]'
                         }`}
                       >
                         <IconPresentation size={13} />
@@ -1230,10 +1301,10 @@ export function CourseStudioPage() {
                       <button
                         type="button"
                         onClick={() => handleUpdateLesson(sIdx, lIdx, 'contentType', 'cloud_stream')}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
                           lesson.contentType === 'cloud_stream'
-                            ? 'bg-blue-500/15 text-blue-400 border border-blue-500/30'
-                            : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text-primary)]'
+                            ? 'bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/40 font-semibold'
+                            : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-subtle)]'
                         }`}
                       >
                         <IconVideo size={13} />
@@ -1243,10 +1314,10 @@ export function CourseStudioPage() {
                       <button
                         type="button"
                         onClick={() => handleUpdateLesson(sIdx, lIdx, 'contentType', 'code')}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
                           lesson.contentType === 'code'
-                            ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                            : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text-primary)]'
+                            ? 'bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/40 font-semibold'
+                            : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-subtle)]'
                         }`}
                       >
                         <IconCode size={13} />
@@ -1256,10 +1327,10 @@ export function CourseStudioPage() {
                       <button
                         type="button"
                         onClick={() => handleUpdateLesson(sIdx, lIdx, 'contentType', 'rich_text')}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
                           lesson.contentType === 'rich_text'
-                            ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30'
-                            : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text-primary)]'
+                            ? 'bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/40 font-semibold'
+                            : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-subtle)]'
                         }`}
                       >
                         <IconFileText size={13} />
@@ -1275,7 +1346,7 @@ export function CourseStudioPage() {
                             type="text"
                             value={lesson.youtubeUrl}
                             onChange={(e) => handleUpdateLesson(sIdx, lIdx, 'youtubeUrl', e.target.value)}
-                            className="flex-1 px-3 py-1.5 rounded-lg border border-[var(--cn-border)] bg-[var(--cn-surface)] text-xs text-[var(--cn-text-primary)] focus:outline-none focus:border-red-500"
+                            className="flex-1 px-3 py-1.5 rounded-lg border border-[var(--cn-border)] bg-[var(--cn-surface)] text-xs text-[var(--cn-text-primary)] focus:outline-none focus:border-[var(--cn-primary)]"
                             placeholder="Paste YouTube Link (e.g. https://www.youtube.com/watch?v=... or https://youtu.be/...)"
                           />
                         </div>
@@ -1284,8 +1355,8 @@ export function CourseStudioPage() {
                           <div className="flex items-center gap-3 p-2 rounded-lg bg-[var(--cn-surface)] border border-[var(--cn-border)]">
                             <img src={ytThumbnail} alt="Thumbnail preview" className="w-16 h-10 object-cover rounded" />
                             <div className="text-[11px] text-[var(--cn-text-secondary)]">
-                              <span className="font-semibold text-emerald-400">✓ Video Link Recognized</span>
-                              <p className="text-[10px] text-[var(--cn-text-muted)]">Will render in-app responsive YouTube player with notes & AI companion.</p>
+                              <span className="font-semibold text-[var(--cn-success)]">✓ Video Link Recognized</span>
+                              <p className="text-[11px] text-[var(--cn-text-muted)]">Will render in-app responsive YouTube player with notes & AI companion.</p>
                             </div>
                           </div>
                         )}
@@ -1308,14 +1379,17 @@ export function CourseStudioPage() {
                             onChange={(e) => {
                               const file = e.target.files?.[0];
                               if (file) {
-                                handleUpdateLesson(sIdx, lIdx, 'localFilename', file.name);
-                                handleUpdateLesson(sIdx, lIdx, 'localFileSizeBytes', file.size);
+                                handleUpdateLessonPatch(sIdx, lIdx, {
+                                  localFilename: file.name,
+                                  localFileSizeBytes: file.size,
+                                  localFile: file,
+                                });
                               }
                             }}
                             className="text-xs text-[var(--cn-text-muted)] file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-[var(--cn-surface-subtle)] file:text-[var(--cn-text-primary)] hover:file:bg-[var(--cn-border)]"
                           />
                         </div>
-                        <p className="text-[10px] text-[var(--cn-text-muted)]">
+                        <p className="text-[11px] text-[var(--cn-text-muted)]">
                           Slide decks open in CourseNest's 16:9 presentation viewer with speaker notes, thumbnails, and audible narration.
                         </p>
                       </div>
@@ -1327,7 +1401,7 @@ export function CourseStudioPage() {
                           type="text"
                           value={lesson.cloudStreamUrl}
                           onChange={(e) => handleUpdateLesson(sIdx, lIdx, 'cloudStreamUrl', e.target.value)}
-                          className="w-full px-3 py-1.5 rounded-lg border border-[var(--cn-border)] bg-[var(--cn-surface)] text-xs text-[var(--cn-text-primary)] focus:outline-none focus:border-blue-500"
+                          className="w-full px-3 py-1.5 rounded-lg border border-[var(--cn-border)] bg-[var(--cn-surface)] text-xs text-[var(--cn-text-primary)] focus:outline-none focus:border-[var(--cn-primary)]"
                           placeholder="Direct Video Stream URL (e.g. https://domain.com/lecture.mp4 or .m3u8)"
                         />
                       </div>
@@ -1336,7 +1410,7 @@ export function CourseStudioPage() {
                     {lesson.contentType === 'code' && (
                       <div className="space-y-2 pt-1">
                         <div className="flex items-center gap-2">
-                          <label className="text-[10px] uppercase font-mono text-[var(--cn-text-muted)]">Language:</label>
+                          <label className="text-[11px] uppercase font-mono text-[var(--cn-text-muted)]">Language:</label>
                           <select
                             value={lesson.codeLanguage}
                             onChange={(e) => handleUpdateLesson(sIdx, lIdx, 'codeLanguage', e.target.value)}
@@ -1355,7 +1429,7 @@ export function CourseStudioPage() {
                           rows={4}
                           value={lesson.codeSnippet}
                           onChange={(e) => handleUpdateLesson(sIdx, lIdx, 'codeSnippet', e.target.value)}
-                          className="w-full font-mono text-xs p-3 rounded-lg border border-[var(--cn-border)] bg-black/40 text-emerald-400 focus:outline-none resize-none"
+                          className="w-full font-mono text-xs p-3 rounded-lg border border-[var(--cn-border)] bg-[var(--cn-bg)] text-[var(--cn-text-primary)] focus:outline-none focus:border-[var(--cn-primary)] resize-none"
                           placeholder="// Write sample code snippet here..."
                         />
                       </div>

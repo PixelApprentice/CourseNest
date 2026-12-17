@@ -12,7 +12,6 @@ import {
   IconDeviceFloppy,
   IconNote,
   IconAward,
-  IconSparkles
 } from '@tabler/icons-react';
 import { APP_NAME } from '@coursenest/config';
 
@@ -51,9 +50,9 @@ export function HomePage() {
             Focus deeply without digital noise.
           </h1>
 
-          <p className="text-sm md:text-base text-[var(--cn-text-secondary)] leading-relaxed">
+          <p className="text-sm md:text-base text-[var(--cn-text-secondary)] leading-relaxed max-w-prose text-pretty">
             {APP_NAME} turns your computer into a distraction-free offline study space. All videos, lecture notes,
-            slide decks, and checkpoint assessments execute 100% locally from your machine.
+            slide decks, and checkpoint assessments run 100% locally on your machine.
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -75,11 +74,10 @@ export function HomePage() {
 
             <Link
               to="/studio"
-              className="cn-btn cn-btn-md cn-btn-secondary opacity-80 hover:opacity-100"
+              className="cn-btn cn-btn-md cn-btn-secondary"
               title="Build a course manually from scratch"
             >
-              <IconSparkles size={14} />
-              <span>Course Studio (Manual)</span>
+              <span>Course Studio</span>
             </Link>
           </div>
         </div>
@@ -93,7 +91,7 @@ export function HomePage() {
             <IconBook size={15} className="text-[var(--cn-primary)]" />
           </div>
           <p className="text-2xl font-bold font-mono text-[var(--cn-text-primary)]">{analytics.totalCourses}</p>
-          <p className="text-[10px] text-[var(--cn-text-muted)] font-mono">{analytics.totalLessons} lessons total</p>
+          <p className="text-[11px] text-[var(--cn-text-muted)] font-mono">{analytics.totalLessons} lessons total</p>
         </div>
 
         <div className="p-4 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] space-y-1">
@@ -102,7 +100,7 @@ export function HomePage() {
             <IconAward size={15} className="text-[var(--cn-success)]" />
           </div>
           <p className="text-2xl font-bold font-mono text-[var(--cn-text-primary)]">{analytics.completedLessons}</p>
-          <p className="text-[10px] text-[var(--cn-text-muted)] font-mono">Completed offline</p>
+          <p className="text-[11px] text-[var(--cn-text-muted)] font-mono">Completed offline</p>
         </div>
 
         <div className="p-4 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] space-y-1">
@@ -111,7 +109,7 @@ export function HomePage() {
             <IconNote size={15} className="text-[var(--cn-accent)]" />
           </div>
           <p className="text-2xl font-bold font-mono text-[var(--cn-text-primary)]">{analytics.notesCount}</p>
-          <p className="text-[10px] text-[var(--cn-text-muted)] font-mono">Saved on your device</p>
+          <p className="text-[11px] text-[var(--cn-text-muted)] font-mono">Saved on your device</p>
         </div>
 
         <div className="p-4 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] space-y-1">
@@ -120,7 +118,7 @@ export function HomePage() {
             <IconDeviceFloppy size={15} className="text-[var(--cn-primary)]" />
           </div>
           <p className="text-2xl font-bold font-mono text-[var(--cn-text-primary)]">{analytics.estimatedStorageMB} MB</p>
-          <p className="text-[10px] text-[var(--cn-text-muted)] font-mono">100% offline & private</p>
+          <p className="text-[11px] text-[var(--cn-text-muted)] font-mono">100% offline & private</p>
         </div>
       </section>
 
@@ -246,8 +244,8 @@ export function HomePage() {
             <IconCircleCheck size={15} className="text-[var(--cn-success)]" />
             <span>Deterministic Storage</span>
           </div>
-          <p className="text-[11px] text-[var(--cn-text-muted)] leading-relaxed">
-            Content is validated with cryptographic hashes. Deduplication saves disk space.
+          <p className="text-xs text-[var(--cn-text-muted)] leading-relaxed text-pretty">
+            Content is validated with cryptographic hashes so duplicate imports save disk space.
           </p>
         </div>
 
@@ -256,8 +254,8 @@ export function HomePage() {
             <IconCircleCheck size={15} className="text-[var(--cn-success)]" />
             <span>Zero Tracking & Privacy</span>
           </div>
-          <p className="text-[11px] text-[var(--cn-text-muted)] leading-relaxed">
-            No telemetry, no tracking, and no ads. Your learning data stays on your machine.
+          <p className="text-xs text-[var(--cn-text-muted)] leading-relaxed text-pretty">
+            No telemetry, no tracking, and no ads. Your learning data stays private on your machine.
           </p>
         </div>
 
@@ -266,8 +264,8 @@ export function HomePage() {
             <IconCircleCheck size={15} className="text-[var(--cn-success)]" />
             <span>Safe Archive Extraction</span>
           </div>
-          <p className="text-[11px] text-[var(--cn-text-muted)] leading-relaxed">
-            Every ZIP or archive is decompressed inside sandboxed boundaries with path traversal protection.
+          <p className="text-xs text-[var(--cn-text-muted)] leading-relaxed text-pretty">
+            Every ZIP archive is decompressed inside sandboxed boundaries with path traversal protection.
           </p>
         </div>
       </section>

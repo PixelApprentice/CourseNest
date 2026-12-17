@@ -42,6 +42,17 @@ export type LogoEmblemType =
   | 'oled_ring' 
   | 'editorial_quill';
 
+export type ColorMode = 'light' | 'dark';
+
+export interface ThemePalette {
+  bg: string;
+  surface: string;
+  border: string;
+  primary: string;
+  accent: string;
+  text: string;
+}
+
 export interface ThemeDefinition {
   id: ThemeId;
   name: string;
@@ -54,14 +65,9 @@ export interface ThemeDefinition {
     body: string;
     mono: string;
   };
-  palette: {
-    bg: string;
-    surface: string;
-    border: string;
-    primary: string;
-    accent: string;
-    text: string;
-  };
+  palette: ThemePalette;
+  lightPalette?: ThemePalette;
+  darkPalette?: ThemePalette;
   borderRadiusMode: 'bubbly' | 'rounded' | 'sharp' | 'pebble' | 'standard';
   patternType: 'arabesque' | 'petals' | 'confetti' | 'grid' | 'screentone' | 'botanical' | 'dots' | 'none';
   loaderType: 'star8' | 'blossom' | 'blocks' | 'radar' | 'speedline' | 'leaf' | 'orbit' | 'neon_pulse' | 'compass';
@@ -84,6 +90,22 @@ export const THEMES: ThemeDefinition[] = [
       mono: 'JetBrains Mono',
     },
     palette: {
+      bg: '#0A0A0B',
+      surface: '#121316',
+      border: '#202328',
+      primary: '#57C564',
+      accent: '#F59E0B',
+      text: '#F8FAFC',
+    },
+    lightPalette: {
+      bg: '#F4F7F4',
+      surface: '#FFFFFF',
+      border: '#D6E2D8',
+      primary: '#2E8B45',
+      accent: '#D97706',
+      text: '#111815',
+    },
+    darkPalette: {
       bg: '#0A0A0B',
       surface: '#121316',
       border: '#202328',
@@ -118,6 +140,22 @@ export const THEMES: ThemeDefinition[] = [
       accent: '#D97706',
       text: '#1B2E26',
     },
+    lightPalette: {
+      bg: '#FBF9F4',
+      surface: '#FFFFFF',
+      border: '#E3DCce',
+      primary: '#047857',
+      accent: '#D97706',
+      text: '#1B2E26',
+    },
+    darkPalette: {
+      bg: '#0A1410',
+      surface: '#11201A',
+      border: '#1C362B',
+      primary: '#10B981',
+      accent: '#F59E0B',
+      text: '#F0FDF4',
+    },
     borderRadiusMode: 'rounded',
     patternType: 'arabesque',
     loaderType: 'star8',
@@ -144,6 +182,22 @@ export const THEMES: ThemeDefinition[] = [
       primary: '#EC4899',
       accent: '#A855F7',
       text: '#831843',
+    },
+    lightPalette: {
+      bg: '#FFF5F7',
+      surface: '#FFFFFF',
+      border: '#FBCFE8',
+      primary: '#EC4899',
+      accent: '#A855F7',
+      text: '#831843',
+    },
+    darkPalette: {
+      bg: '#140A18',
+      surface: '#1E1124',
+      border: '#3D224B',
+      primary: '#F472B6',
+      accent: '#C084FC',
+      text: '#FDF4FF',
     },
     borderRadiusMode: 'bubbly',
     patternType: 'petals',
@@ -172,6 +226,22 @@ export const THEMES: ThemeDefinition[] = [
       accent: '#F59E0B',
       text: '#1E293B',
     },
+    lightPalette: {
+      bg: '#FEFCE8',
+      surface: '#FFFFFF',
+      border: '#FDE047',
+      primary: '#0284C7',
+      accent: '#F59E0B',
+      text: '#1E293B',
+    },
+    darkPalette: {
+      bg: '#0B132B',
+      surface: '#131E3D',
+      border: '#223463',
+      primary: '#38BDF8',
+      accent: '#FBBF24',
+      text: '#F8FAFC',
+    },
     borderRadiusMode: 'bubbly',
     patternType: 'confetti',
     loaderType: 'blocks',
@@ -192,6 +262,22 @@ export const THEMES: ThemeDefinition[] = [
       mono: 'JetBrains Mono',
     },
     palette: {
+      bg: '#080A10',
+      surface: '#0F131F',
+      border: '#1E2640',
+      primary: '#00F0FF',
+      accent: '#FF007F',
+      text: '#F0F6FC',
+    },
+    lightPalette: {
+      bg: '#F1F5FA',
+      surface: '#FFFFFF',
+      border: '#CBD5E1',
+      primary: '#0284C7',
+      accent: '#DB2777',
+      text: '#0F172A',
+    },
+    darkPalette: {
       bg: '#080A10',
       surface: '#0F131F',
       border: '#1E2640',
@@ -226,6 +312,22 @@ export const THEMES: ThemeDefinition[] = [
       accent: '#F97316',
       text: '#09090B',
     },
+    lightPalette: {
+      bg: '#FAFAFA',
+      surface: '#FFFFFF',
+      border: '#18181B',
+      primary: '#DC2626',
+      accent: '#F97316',
+      text: '#09090B',
+    },
+    darkPalette: {
+      bg: '#0C0D10',
+      surface: '#13151A',
+      border: '#262933',
+      primary: '#F43F5E',
+      accent: '#FB923C',
+      text: '#F8FAFC',
+    },
     borderRadiusMode: 'sharp',
     patternType: 'screentone',
     loaderType: 'speedline',
@@ -253,6 +355,22 @@ export const THEMES: ThemeDefinition[] = [
       accent: '#C2593F',
       text: '#2C2621',
     },
+    lightPalette: {
+      bg: '#F5F2EB',
+      surface: '#FCFAF6',
+      border: '#DCD5C5',
+      primary: '#3B7A57',
+      accent: '#C2593F',
+      text: '#2C2621',
+    },
+    darkPalette: {
+      bg: '#0C1510',
+      surface: '#132019',
+      border: '#22382D',
+      primary: '#4ADE80',
+      accent: '#FB923C',
+      text: '#F5F7F5',
+    },
     borderRadiusMode: 'pebble',
     patternType: 'botanical',
     loaderType: 'leaf',
@@ -273,6 +391,22 @@ export const THEMES: ThemeDefinition[] = [
       mono: 'JetBrains Mono',
     },
     palette: {
+      bg: '#000000',
+      surface: '#0A0A0A',
+      border: '#222222',
+      primary: '#10B981',
+      accent: '#3B82F6',
+      text: '#FFFFFF',
+    },
+    lightPalette: {
+      bg: '#FFFFFF',
+      surface: '#F7F8FA',
+      border: '#D4D4D8',
+      primary: '#059669',
+      accent: '#2563EB',
+      text: '#09090B',
+    },
+    darkPalette: {
       bg: '#000000',
       surface: '#0A0A0A',
       border: '#222222',
@@ -307,6 +441,22 @@ export const THEMES: ThemeDefinition[] = [
       accent: '#D97706',
       text: '#121417',
     },
+    lightPalette: {
+      bg: '#F8F9FA',
+      surface: '#FFFFFF',
+      border: '#E2E5E9',
+      primary: '#3BA849',
+      accent: '#D97706',
+      text: '#121417',
+    },
+    darkPalette: {
+      bg: '#0D0F12',
+      surface: '#14171D',
+      border: '#262B35',
+      primary: '#57C564',
+      accent: '#F59E0B',
+      text: '#F8FAFC',
+    },
     borderRadiusMode: 'standard',
     patternType: 'none',
     loaderType: 'compass',
@@ -317,9 +467,17 @@ export const THEMES: ThemeDefinition[] = [
 ];
 
 const THEME_STORAGE_KEY = 'coursenest_active_theme_v3';
+const COLOR_MODE_STORAGE_KEY = 'coursenest_color_mode_v1';
 
 export function getThemeById(id: string): ThemeDefinition {
   return THEMES.find((t) => t.id === id) || THEMES[0]!;
+}
+
+export function getThemePalette(theme: ThemeDefinition, colorMode: ColorMode): ThemePalette {
+  if (colorMode === 'dark') {
+    return theme.darkPalette || theme.palette;
+  }
+  return theme.lightPalette || theme.palette;
 }
 
 export function getCurrentThemeId(): ThemeId {
@@ -341,16 +499,59 @@ export function getCurrentThemeId(): ThemeId {
     if (legacy === 'light') return 'paper';
     if (legacy === 'dark') return 'obsidian';
   } catch {}
-  return 'obsidian';
+  return 'manga';
 }
 
-export function applyTheme(themeId: ThemeId): void {
+export function getCurrentColorMode(): ColorMode {
+  try {
+    const saved =
+      localStorage.getItem(COLOR_MODE_STORAGE_KEY) ||
+      (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(COLOR_MODE_STORAGE_KEY) : null);
+    if (saved === 'light' || saved === 'dark') {
+      return saved;
+    }
+
+    if (typeof document !== 'undefined') {
+      const match = document.cookie.match(/(?:^|; )cn_color_mode=([^;]*)/);
+      if (match && (match[1] === 'light' || match[1] === 'dark')) {
+        return match[1];
+      }
+    }
+
+    const legacy = localStorage.getItem('cn-theme');
+    if (legacy === 'light' || legacy === 'dark') {
+      return legacy;
+    }
+
+    return getThemeById(getCurrentThemeId()).isDark ? 'dark' : 'light';
+  } catch {}
+  return 'dark';
+}
+
+function syncDocumentThemeAttributes(themeId: ThemeId, colorMode: ColorMode): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.setAttribute('data-theme', themeId);
+  if (colorMode === 'dark') {
+    document.documentElement.classList.add('dark');
+  } else {
+    document.documentElement.classList.remove('dark');
+  }
+  const metaScheme = document.querySelector('meta[name="color-scheme"]');
+  if (metaScheme) {
+    metaScheme.setAttribute('content', colorMode);
+  }
+}
+
+export function applyTheme(themeId: ThemeId, explicitColorMode?: ColorMode): void {
   try {
     const theme = getThemeById(themeId);
+    const colorMode: ColorMode = explicitColorMode ?? getCurrentColorMode();
+
     localStorage.setItem(THEME_STORAGE_KEY, themeId);
     localStorage.setItem('coursenest_active_theme_id', themeId);
-    localStorage.setItem('cn-theme', theme.isDark ? 'dark' : 'light');
-    if (theme.isDark) {
+    localStorage.setItem(COLOR_MODE_STORAGE_KEY, colorMode);
+    localStorage.setItem('cn-theme', colorMode);
+    if (colorMode === 'dark') {
       localStorage.setItem('cn_last_dark_theme', themeId);
     } else {
       localStorage.setItem('cn_last_light_theme', themeId);
@@ -358,10 +559,12 @@ export function applyTheme(themeId: ThemeId): void {
 
     try {
       sessionStorage.setItem(THEME_STORAGE_KEY, themeId);
+      sessionStorage.setItem(COLOR_MODE_STORAGE_KEY, colorMode);
     } catch {}
 
     try {
       document.cookie = `cn_active_theme=${themeId};path=/;max-age=31536000;SameSite=Lax`;
+      document.cookie = `cn_color_mode=${colorMode};path=/;max-age=31536000;SameSite=Lax`;
     } catch {}
 
     // Persist to Electron desktop main process preference file if available
@@ -374,21 +577,11 @@ export function applyTheme(themeId: ThemeId): void {
       }
     } catch {}
 
-    document.documentElement.setAttribute('data-theme', themeId);
-    if (theme.isDark) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-
-    const metaScheme = typeof document !== 'undefined' ? document.querySelector('meta[name="color-scheme"]') : null;
-    if (metaScheme) {
-      metaScheme.setAttribute('content', theme.isDark ? 'dark' : 'light');
-    }
+    syncDocumentThemeAttributes(themeId, colorMode);
 
     window.dispatchEvent(
       new CustomEvent('coursenest_theme_changed', {
-        detail: { themeId, theme },
+        detail: { themeId, colorMode, theme },
       }),
     );
   } catch (err) {
@@ -396,23 +589,25 @@ export function applyTheme(themeId: ThemeId): void {
   }
 }
 
+export function setColorMode(mode: ColorMode): void {
+  applyTheme(getCurrentThemeId(), mode);
+}
+
+export function toggleColorMode(): ColorMode {
+  const next: ColorMode = getCurrentColorMode() === 'dark' ? 'light' : 'dark';
+  applyTheme(getCurrentThemeId(), next);
+  return next;
+}
+
 export function useTheme() {
   const [themeId, setThemeId] = useState<ThemeId>(getCurrentThemeId);
+  const [colorMode, setColorModeState] = useState<ColorMode>(getCurrentColorMode);
 
   useEffect(() => {
     // Initial sync from local storage / cookie
     const current = getCurrentThemeId();
-    document.documentElement.setAttribute('data-theme', current);
-    const def = getThemeById(current);
-    if (def.isDark) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-    const initialMetaScheme = typeof document !== 'undefined' ? document.querySelector('meta[name="color-scheme"]') : null;
-    if (initialMetaScheme) {
-      initialMetaScheme.setAttribute('content', def.isDark ? 'dark' : 'light');
-    }
+    const currentMode = getCurrentColorMode();
+    syncDocumentThemeAttributes(current, currentMode);
 
     // In Electron desktop environment, verify against native preferences file
     const win = typeof window !== 'undefined' ? (window as any) : null;
@@ -420,19 +615,16 @@ export function useTheme() {
     if (desktopThemeGetter) {
       desktopThemeGetter().then((savedNativeTheme: string | null) => {
         if (savedNativeTheme && THEMES.some((t) => t.id === savedNativeTheme) && savedNativeTheme !== current) {
-          applyTheme(savedNativeTheme as ThemeId);
+          applyTheme(savedNativeTheme as ThemeId, getCurrentColorMode());
           setThemeId(savedNativeTheme as ThemeId);
         }
       }).catch(() => {});
     }
 
     const handleThemeChange = (e: Event) => {
-      const customEvent = e as CustomEvent<{ themeId: ThemeId }>;
-      if (customEvent.detail?.themeId) {
-        setThemeId(customEvent.detail.themeId);
-      } else {
-        setThemeId(getCurrentThemeId());
-      }
+      const customEvent = e as CustomEvent<{ themeId?: ThemeId; colorMode?: ColorMode }>;
+      setThemeId(customEvent.detail?.themeId || getCurrentThemeId());
+      setColorModeState(customEvent.detail?.colorMode || getCurrentColorMode());
     };
 
     window.addEventListener('coursenest_theme_changed', handleThemeChange);
@@ -442,16 +634,35 @@ export function useTheme() {
   }, []);
 
   const currentTheme = getThemeById(themeId);
+  const activePalette = getThemePalette(currentTheme, colorMode);
 
-  const setTheme = (nextId: ThemeId) => {
-    applyTheme(nextId);
+  const setTheme = (nextId: ThemeId, mode?: ColorMode) => {
+    const targetMode = mode ?? colorMode;
+    applyTheme(nextId, targetMode);
     setThemeId(nextId);
+    setColorModeState(targetMode);
+  };
+
+  const updateColorMode = (nextMode: ColorMode) => {
+    applyTheme(themeId, nextMode);
+    setColorModeState(nextMode);
+  };
+
+  const toggleMode = () => {
+    const next: ColorMode = colorMode === 'dark' ? 'light' : 'dark';
+    updateColorMode(next);
+    return next;
   };
 
   return {
     themeId,
+    colorMode,
+    isDark: colorMode === 'dark',
     currentTheme,
+    activePalette,
     setTheme,
+    setColorMode: updateColorMode,
+    toggleColorMode: toggleMode,
     availableThemes: THEMES,
   };
 }

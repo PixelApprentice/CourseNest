@@ -96,6 +96,32 @@ export class AndroidPlatformAdapter {
   async removePreference(key: string): Promise<void> {
     await Preferences.remove({ key });
   }
+
+  /**
+   * Persist and rehydrate course vault metadata in app-private storage (Directory.Data).
+   * Note: External SD / USB-OTG courses on Android require Storage Access Framework (SAF)
+   * `content://` tree URIs in a native Capacitor plugin rather than POSIX paths.
+   */
+  async loadVaultCourses<T = unknown>(): Promise<T[]> {
+    try {
+      const raw = await this.readFile('coursenest_vault_courses.json');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async saveVaultCourses<T = unknown>(courses: T[]): Promise<void> {
+    await this.writeFile('coursenest_vault_courses.json', JSON.stringify(courses));
+  }
 }
 
 export const androidAdapter = new AndroidPlatformAdapter();
+
+export function registerAndroidPlatformBridge(): void {
+  if (typeof window !== 'undefined') {
+    (window as unknown as Record<string, unknown>).__COURSENEST_ANDROID__ = androidAdapter;
+  }
+}

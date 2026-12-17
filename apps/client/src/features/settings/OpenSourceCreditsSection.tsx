@@ -1,6 +1,5 @@
 import React from 'react';
 import { 
-  IconHeart, 
   IconExternalLink, 
   IconDatabase, 
   IconVolume, 
@@ -15,7 +14,6 @@ import {
   IconShieldCheck, 
   IconServer,
   IconCircleCheck,
-  IconSparkles
 } from '@tabler/icons-react';
 
 export interface OpenSourceCredit {
@@ -111,10 +109,20 @@ export const OPEN_SOURCE_CREDITS: OpenSourceCredit[] = [
     icon: IconIcons,
   },
   {
+    id: 'zipjs',
+    name: 'zip.js',
+    category: 'Encrypted archives',
+    license: 'BSD-3-Clause',
+    url: 'https://gildas-lormeau.github.io/zip.js/',
+    description: 'Reads ZIP archives in the browser.',
+    roleInCourseNest: 'Checks passwords and decompresses selected lessons on demand.',
+    icon: IconArchive,
+  },
+  {
     id: 'archive-tools',
-    name: 'JSZip, Yauzl & 7z-wasm',
+    name: 'JSZip & 7z-wasm',
     category: 'Archive Decompression & Sandboxing',
-    license: 'MIT / BSD',
+    license: 'JSZip MIT / 7-Zip component licenses',
     url: 'https://stuk.github.io/jszip/',
     description: 'High-performance JavaScript and WebAssembly archive extractors for ZIP, TAR, and compressed curriculum packages.',
     roleInCourseNest: 'Direct in-memory decompression of course packages, PPTX presentation extraction, and Zip Slip path traversal defense.',
@@ -166,8 +174,7 @@ export function OpenSourceCreditsSection() {
         />
 
         <div className="relative z-10 space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-medium bg-rose-500/10 text-rose-400 border border-rose-500/30">
-            <IconHeart size={14} className="fill-rose-500/30" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-medium bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/30">
             <span>COMMUNITY ACKNOWLEDGEMENTS</span>
           </div>
 
@@ -176,30 +183,9 @@ export function OpenSourceCreditsSection() {
           </h2>
 
           <p className="text-xs md:text-sm text-[var(--cn-text-secondary)] leading-relaxed max-w-3xl">
-            CourseNest exists thanks to the dedicated open-source developers, maintainers, and standards bodies 
-            who build the software foundations of the open web. We take pride in attributing and honoring every 
-            library, runtime, and tool that makes private, local-first education accessible without corporate walled gardens.
+            The CourseNest team built the course organizer, offline library and study tools using these projects.
+            For questions or corrections, contact <a className="underline break-all" href="mailto:Bonsenfuad@gmail.com">Bonsenfuad@gmail.com</a>.
           </p>
-
-          {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
-            <div className="p-3 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-bg)]">
-              <span className="text-[10px] font-mono uppercase text-[var(--cn-text-muted)] block">Foundations</span>
-              <span className="text-lg font-bold font-mono text-[var(--cn-text-primary)]">12 Projects</span>
-            </div>
-            <div className="p-3 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-bg)]">
-              <span className="text-[10px] font-mono uppercase text-[var(--cn-text-muted)] block">Licenses</span>
-              <span className="text-lg font-bold font-mono text-emerald-400">MIT / OFL / FOSS</span>
-            </div>
-            <div className="p-3 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-bg)]">
-              <span className="text-[10px] font-mono uppercase text-[var(--cn-text-muted)] block">Telemetry</span>
-              <span className="text-lg font-bold font-mono text-[var(--cn-primary)]">0 Trackers</span>
-            </div>
-            <div className="p-3 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-bg)]">
-              <span className="text-[10px] font-mono uppercase text-[var(--cn-text-muted)] block">Cloud Lock-In</span>
-              <span className="text-lg font-bold font-mono text-cyan-400">0% Dependent</span>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -207,7 +193,6 @@ export function OpenSourceCreditsSection() {
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-[var(--cn-text-muted)] flex items-center gap-2">
-            <IconSparkles size={14} className="text-[var(--cn-primary)]" />
             <span>Open Source Tools & Runtimes</span>
           </h3>
           <span className="text-[11px] font-mono text-[var(--cn-text-muted)]">
@@ -240,7 +225,7 @@ export function OpenSourceCreditsSection() {
                       </div>
                     </div>
 
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[var(--cn-surface-hover)] border border-[var(--cn-border)] text-[var(--cn-text-secondary)] shrink-0">
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[var(--cn-surface-hover)] border border-[var(--cn-border)] text-[var(--cn-text-secondary)] shrink-0">
                       {item.license}
                     </span>
                   </div>

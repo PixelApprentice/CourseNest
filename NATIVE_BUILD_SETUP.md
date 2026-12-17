@@ -49,8 +49,14 @@ In pnpm v10+, native build scripts (`install`, `postinstall`) are blocked by def
 sudo apt-get install -y build-essential python3
 ```
 
-### If developing the Electron Desktop app on Windows:
-- Install **Visual Studio Build Tools 2022** with the "Desktop development with C++" workload.
+### If developing or packaging the Electron Desktop app on Windows:
+- Install **Visual Studio Build Tools 2022** with the "Desktop development with C++" workload (required for `better-sqlite3`).
+- The course importer reads encrypted ZIPs with zip.js and uses 7z-wasm for 7z archives. The separate desktop native extraction handler can use tar.exe or 7-Zip. It is not required for ZIP imports.
+- Build Windows targets on a native Windows host (or `windows-latest` CI runner) via:
+  ```bash
+  pnpm --filter @coursenest/desktop rebuild
+  pnpm --filter @coursenest/desktop dist:win
+  ```
 
 ### If running on newer Node versions (e.g. Node 24/26):
 - Host development uses `@coursenest/sqlite-adapter` with native `node:sqlite`.

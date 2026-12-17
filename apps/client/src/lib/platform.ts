@@ -8,8 +8,9 @@ export type Platform = 'electron' | 'capacitor' | 'web';
 
 export function detectPlatform(): Platform {
   if (typeof window !== 'undefined') {
-    if ((window as unknown as Record<string, unknown>).__ELECTRON__) return 'electron';
-    if ((window as unknown as Record<string, unknown>).Capacitor) return 'capacitor';
+    const win = window as unknown as Record<string, unknown>;
+    if (win.electron || win.__ELECTRON__) return 'electron';
+    if (win.Capacitor || win.__COURSENEST_ANDROID__) return 'capacitor';
   }
   return 'web';
 }
