@@ -6,7 +6,7 @@ import { ThemeBackdropPattern } from '../components/ThemeBackdropPattern';
 import { ThemeSelectorModal } from '../components/ThemeSelectorModal';
 import { AppTitleBar } from '../components/AppTitleBar';
 import { YouTubeMiniPlayer } from '../components/YouTubeMiniPlayer';
-import { reconcileVaultStorage } from '../lib/courseStore';
+import { runSharedReconciliation } from '../lib/courseStore';
 import { addNotification } from '../lib/notificationStore';
 import { useSidebarState, SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH } from '../lib/sidebarStore';
 import { 
@@ -74,16 +74,12 @@ export function AppLayout({ children }: AppLayoutProps) {
     const electron = (window as any).electron || (window as any).__ELECTRON__;
     if (!electron?.storage) return;
 
-    let isChecking = false;
-    const probeVolume = async () => {
-      if (isChecking) return;
-      isChecking = true;
-      try {
-        await reconcileVaultStorage();
-      } catch {} finally {
-        isChecking = false;
-      }
+    const probeVolume = () => {
+      void runSharedReconciliation();
     };
+
+    // Initial reconciliation when shell mounts
+    probeVolume();
 
     // Listen to native volume mounted / unmounted events
     const unsubMounted = electron.storage.onVolumeMounted?.((vol: any) => {
@@ -93,7 +89,7 @@ export function AppLayout({ children }: AppLayoutProps) {
         priority: 'normal',
         category: 'backup',
       });
-      reconcileVaultStorage(vol.mountPath);
+      void runSharedReconciliation(vol.mountPath);
     });
 
     const unsubUnmounted = electron.storage.onVolumeUnmounted?.((vol: any) => {
@@ -103,7 +99,7 @@ export function AppLayout({ children }: AppLayoutProps) {
         priority: 'high',
         category: 'backup',
       });
-      reconcileVaultStorage();
+      void runSharedReconciliation();
     });
 
     // Native mounts change listener fallback
@@ -114,15 +110,11 @@ export function AppLayout({ children }: AppLayoutProps) {
     // Fast check on window focus (e.g. user plugged in USB drive and clicked back to app)
     window.addEventListener('focus', probeVolume);
 
-    // Periodic heartbeat check every 4 seconds
-    const interval = setInterval(probeVolume, 4000);
-
     return () => {
       if (unsubMounted) unsubMounted();
       if (unsubUnmounted) unsubUnmounted();
       if (cleanupMountListener) cleanupMountListener();
       window.removeEventListener('focus', probeVolume);
-      clearInterval(interval);
     };
   }, []);
 
@@ -136,9 +128,6 @@ export function AppLayout({ children }: AppLayoutProps) {
 
       {/* Floating YouTube-Style Picture-in-Picture Mini Player */}
       <YouTubeMiniPlayer />
-
-      {/* Theme Studio Modal */}
-      <ThemeSelectorModal isOpen={isThemeModalOpen} onClose={() => setIsThemeModalOpen(false)} />
 
       {/* Unified Custom Frameless Titlebar & Utility Toolbar */}
       <AppTitleBar 
@@ -155,14 +144,19 @@ export function AppLayout({ children }: AppLayoutProps) {
       >
         {/* Mobile Slide-Over Drawer (< 768px) */}
         {isMobileDrawerOpen && (
-          <div className="md:hidden fixed inset-0 z-50 flex animate-in fade-in duration-150">
+          <div className="md:hidden fixed inset-0 z-[55] flex animate-in fade-in duration-150">
             <div 
               className="fixed inset-0 bg-black/60 backdrop-blur-xs"
               onClick={() => setIsMobileDrawerOpen(false)}
               aria-hidden="true"
             />
             <div className="relative w-72 max-w-[85vw] h-full bg-[var(--cn-surface)] shadow-2xl z-10 flex flex-col border-r border-[var(--cn-border)] animate-in slide-in-from-left duration-200">
-              <Sidebar isCollapsed={false} className="w-full h-full" onToggleCollapse={() => setIsMobileDrawerOpen(false)} />
+              <Sidebar
+                isCollapsed={false}
+                isMobileDrawer
+                className="w-full h-full"
+                onToggleCollapse={() => setIsMobileDrawerOpen(false)}
+              />
             </div>
           </div>
         )}
@@ -190,12 +184,14 @@ export function AppLayout({ children }: AppLayoutProps) {
             onPointerDown={handleResizePointerDown}
             onDoubleClick={resetWidth}
             onKeyDown={handleKeyDown}
-            className={`absolute top-0 right-0 bottom-0 w-2 -mr-1 z-30 cursor-col-resize select-none flex items-center justify-center transition-colors group/resizer focus-visible:outline-none focus-visible:bg-[var(--cn-primary)] ${
-              isDragging ? 'bg-[var(--cn-primary)]' : 'bg-transparent hover:bg-[var(--cn-primary)]/40'
+            className={`absolute top-0 right-0 bottom-0 w-1.5 -mr-0.5 z-30 cursor-col-resize select-none flex items-center justify-center transition-colors group/resizer focus-visible:outline-none focus-visible:bg-[var(--cn-primary)] ${
+              isDragging ? 'bg-[var(--cn-primary)]/40' : 'bg-transparent hover:bg-[var(--cn-primary)]/25'
             }`}
             title="Drag to resize sidebar (double-click to reset, arrow keys when focused)"
           >
-            <span className="w-0.5 h-6 bg-[var(--cn-border)] group-hover/resizer:bg-[var(--cn-primary)] rounded-full transition-colors" />
+            <span className={`w-0.5 h-8 rounded-full transition-opacity ${
+              isDragging ? 'bg-[var(--cn-primary)] opacity-100' : 'bg-[var(--cn-primary)] opacity-0 group-hover/resizer:opacity-100 group-focus-visible/resizer:opacity-100'
+            }`} />
           </div>
         </div>
 
@@ -207,11 +203,14 @@ export function AppLayout({ children }: AppLayoutProps) {
 
           {/* Mobile bottom navigation bar (Hidden on Lesson Player) */}
           {!isLessonPlayerPage && (
-            <nav className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[var(--cn-surface)] border-t border-[var(--cn-border)] flex items-center justify-around z-30">
+            <nav
+              aria-label="Mobile Navigation"
+              className="md:hidden fixed bottom-0 left-0 right-0 h-16 bg-[var(--cn-surface)]/95 backdrop-blur-md border-t border-[var(--cn-border)] flex items-center justify-around z-30 pb-[env(safe-area-inset-bottom)]"
+            >
               <Link
                 to="/"
-                className={`flex flex-col items-center gap-1 text-[11px] ${
-                  location.pathname === '/' ? 'text-[var(--cn-primary)] font-semibold' : 'text-[var(--cn-text-muted)]'
+                className={`flex flex-col items-center justify-center gap-1 min-w-[64px] py-1 text-[11px] transition-colors ${
+                  location.pathname === '/' ? 'text-[var(--cn-primary)] font-semibold' : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)]'
                 }`}
               >
                 <IconLayoutDashboard size={18} />
@@ -219,8 +218,8 @@ export function AppLayout({ children }: AppLayoutProps) {
               </Link>
               <Link
                 to="/library"
-                className={`flex flex-col items-center gap-1 text-[11px] ${
-                  location.pathname.startsWith('/library') ? 'text-[var(--cn-primary)] font-semibold' : 'text-[var(--cn-text-muted)]'
+                className={`flex flex-col items-center justify-center gap-1 min-w-[64px] py-1 text-[11px] transition-colors ${
+                  location.pathname.startsWith('/library') ? 'text-[var(--cn-primary)] font-semibold' : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)]'
                 }`}
               >
                 <IconBooks size={18} />
@@ -228,8 +227,8 @@ export function AppLayout({ children }: AppLayoutProps) {
               </Link>
               <Link
                 to="/import"
-                className={`flex flex-col items-center gap-1 text-[11px] ${
-                  location.pathname.startsWith('/import') ? 'text-[var(--cn-primary)] font-semibold' : 'text-[var(--cn-text-muted)]'
+                className={`flex flex-col items-center justify-center gap-1 min-w-[64px] py-1 text-[11px] transition-colors ${
+                  location.pathname.startsWith('/import') ? 'text-[var(--cn-primary)] font-semibold' : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)]'
                 }`}
               >
                 <IconUpload size={18} />
@@ -237,8 +236,8 @@ export function AppLayout({ children }: AppLayoutProps) {
               </Link>
               <Link
                 to="/settings"
-                className={`flex flex-col items-center gap-1 text-[11px] ${
-                  location.pathname.startsWith('/settings') ? 'text-[var(--cn-primary)] font-semibold' : 'text-[var(--cn-text-muted)]'
+                className={`flex flex-col items-center justify-center gap-1 min-w-[64px] py-1 text-[11px] transition-colors ${
+                  location.pathname.startsWith('/settings') ? 'text-[var(--cn-primary)] font-semibold' : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)]'
                 }`}
               >
                 <IconSettings size={18} />
@@ -248,6 +247,9 @@ export function AppLayout({ children }: AppLayoutProps) {
           )}
         </div>
       </div>
+
+      {/* Theme Studio Modal rendered last so it always stacks above page-level modals */}
+      <ThemeSelectorModal isOpen={isThemeModalOpen} onClose={() => setIsThemeModalOpen(false)} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { deleteMediaForCourse, deleteCourseMetadata } from './mediaVault';
 import { coursePasswordManager } from './coursePasswordManager';
+import { platformStorage } from './platformStorage';
 
 export interface QuizQuestion {
   id: string;
@@ -353,16 +354,17 @@ export function saveVaultCourses(courses: CourseData[]): void {
     // 2. Persistent IndexedDB mirror (supports gigabytes of course metadata)
     saveCoursesToIndexedDb(persistentCourses);
 
-    // 3. Desktop persistent vault file write
-    const electron = (window as any).electron || (window as any).__ELECTRON__;
-    if (electron?.storage?.savePersistentCourses) {
-      electron.storage.savePersistentCourses(persistentCourses);
-    }
+    // 3. Native persistent vault file write (Electron userData or Android Capacitor Directory.Data)
+    void platformStorage.savePersistentCourses(persistentCourses).catch(() => {});
 
     window.dispatchEvent(new Event('coursenest_vault_updated'));
   } catch (e) {
     console.error('Failed to save courses to local vault:', e);
   }
+}
+
+function stripTransientStorageFields(courses: CourseData[]): CourseData[] {
+  return courses.map(({ storageStatus, isExternalMissing, ...rest }) => rest as CourseData);
 }
 
 /**
@@ -371,6 +373,16 @@ export function saveVaultCourses(courses: CourseData[]): void {
  */
 export async function reconcileVaultStorage(explicitMountPath?: string): Promise<CourseData[]> {
   const current = getVaultCourses();
+  const previousPersistentJson = JSON.stringify(stripTransientStorageFields(current));
+  const previousRuntimeSnapshot = new Map<string, { storageStatus: CourseData['storageStatus']; isExternalMissing: boolean }>();
+  for (const c of current) {
+    const prevRuntime = runtimeStorageMap.get(c.id);
+    previousRuntimeSnapshot.set(c.id, {
+      storageStatus: prevRuntime?.storageStatus ?? c.storageStatus,
+      isExternalMissing: prevRuntime?.isExternalMissing ?? !!c.isExternalMissing,
+    });
+  }
+
   const courseMap = new Map<string, CourseData>();
 
   for (const c of current) {
@@ -387,34 +399,41 @@ export async function reconcileVaultStorage(explicitMountPath?: string): Promise
     }
   } catch {}
 
-  const electron = (window as any).electron || (window as any).__ELECTRON__;
-  if (electron?.storage) {
-    // 2. Rehydrate from desktop persistent vault file
-    try {
-      const desktopVault = await electron.storage.getPersistentCourses();
-      if (Array.isArray(desktopVault)) {
-        for (const c of desktopVault) {
-          if (!courseMap.has(c.id)) {
-            courseMap.set(c.id, c);
-          }
+  // 2. Rehydrate from native persistent vault file (Electron userData or Capacitor Directory.Data)
+  try {
+    const nativeVault = await platformStorage.loadPersistentCourses();
+    if (Array.isArray(nativeVault)) {
+      for (const c of nativeVault) {
+        if (!courseMap.has(c.id)) {
+          courseMap.set(c.id, c);
         }
       }
-    } catch {}
+    }
+  } catch {}
 
+  const electron = (window as any).electron || (window as any).__ELECTRON__;
+  if (electron?.storage) {
     // 3. Reliable external storage reconciliation across all attached drives using stable UUIDs
+    const reconciledIds = new Set<string>();
     if (electron.storage.reconcileAllVolumes) {
       try {
         const reconciled = await electron.storage.reconcileAllVolumes();
         if (Array.isArray(reconciled) && reconciled.length > 0) {
           for (const c of reconciled) {
+            reconciledIds.add(c.id);
             const isMissing = c.isExternalMissing ?? false;
             const status = c.storageStatus || (isMissing ? 'Drive disconnected' : 'Available');
             if (courseMap.has(c.id)) {
               const existing = courseMap.get(c.id)!;
               courseMap.set(c.id, {
-                ...existing,
                 ...c,
-                sections: existing.sections && existing.sections.length > 0 ? existing.sections : c.sections,
+                ...existing,
+                externalCourseDir: c.externalCourseDir ?? existing.externalCourseDir,
+                relativeCourseDir: c.relativeCourseDir ?? existing.relativeCourseDir,
+                volumeUuid: c.volumeUuid ?? existing.volumeUuid,
+                contentFingerprint: c.contentFingerprint ?? existing.contentFingerprint,
+                sections: !c.isExternalMissing && c.sections?.length ? c.sections : existing.sections,
+                externalMountPath: c.externalMountPath ?? existing.externalMountPath,
                 storageTier: 'external',
                 isExternalMissing: isMissing,
                 storageStatus: status,
@@ -429,6 +448,10 @@ export async function reconcileVaultStorage(explicitMountPath?: string): Promise
                 addedAt: c.addedAt || new Date().toISOString(),
               });
             }
+            runtimeStorageMap.set(c.id, {
+              storageStatus: status,
+              isExternalMissing: isMissing,
+            });
           }
         }
       } catch (recErr) {
@@ -436,41 +459,55 @@ export async function reconcileVaultStorage(explicitMountPath?: string): Promise
       }
     }
 
-    // 4. Auto-discover courses from external drives if explicit mount path passed
-    try {
-      const scanPath = explicitMountPath;
-      const discovered = await electron.storage.scanDirectoryForCourses(scanPath);
-      if (Array.isArray(discovered) && discovered.length > 0) {
-        for (const c of discovered) {
-          if (courseMap.has(c.id)) {
-            const existing = courseMap.get(c.id)!;
-            courseMap.set(c.id, {
-              ...existing,
-              ...c,
-              sections: existing.sections && existing.sections.length > 0 ? existing.sections : c.sections,
-              storageTier: 'external',
-              externalMountPath: c.externalMountPath || scanPath,
+    // 4. Auto-discover courses ONLY when an explicit mount path is supplied
+    // (Calling scanDirectoryForCourses(undefined) would redundantly re-run reconcileExternalVolumes)
+    if (explicitMountPath && electron.storage.scanDirectoryForCourses) {
+      try {
+        const discovered = await electron.storage.scanDirectoryForCourses(explicitMountPath);
+        if (Array.isArray(discovered) && discovered.length > 0) {
+          for (const c of discovered) {
+            if (courseMap.has(c.id)) {
+              const existing = courseMap.get(c.id)!;
+              courseMap.set(c.id, {
+                ...c,
+                ...existing,
+                externalCourseDir: c.externalCourseDir ?? existing.externalCourseDir,
+                relativeCourseDir: c.relativeCourseDir ?? existing.relativeCourseDir,
+                volumeUuid: c.volumeUuid ?? existing.volumeUuid,
+                contentFingerprint: c.contentFingerprint ?? existing.contentFingerprint,
+                sections: !c.isExternalMissing && c.sections?.length ? c.sections : existing.sections,
+                storageTier: 'external',
+                externalMountPath: c.externalMountPath || explicitMountPath,
+                isExternalMissing: false,
+                storageStatus: 'Available',
+              });
+            } else {
+              // Automatically discover and register courses present on newly mounted drive
+              courseMap.set(c.id, {
+                ...c,
+                storageTier: 'external',
+                externalMountPath: c.externalMountPath || explicitMountPath,
+                isExternalMissing: false,
+                storageStatus: 'Available',
+                isImported: true,
+                addedAt: c.addedAt || new Date().toISOString(),
+              });
+            }
+            runtimeStorageMap.set(c.id, {
+              storageStatus: 'Available',
               isExternalMissing: false,
-            });
-          } else {
-            // Automatically discover and register courses present on newly mounted drive
-            courseMap.set(c.id, {
-              ...c,
-              storageTier: 'external',
-              externalMountPath: c.externalMountPath || scanPath,
-              isExternalMissing: false,
-              isImported: true,
-              addedAt: c.addedAt || new Date().toISOString(),
             });
           }
         }
+      } catch (scanErr) {
+        console.warn('Auto-discovery of external courses skipped:', scanErr);
       }
-    } catch (scanErr) {
-      console.warn('Auto-discovery of external courses skipped:', scanErr);
     }
 
-    // 4. Targeted per-course path and drive check (Issue 2 & 3, Review Items 11 & 14)
-    const externalEntries = Array.from(courseMap.entries()).filter(([_, c]) => c.storageTier === 'external');
+    // 5. Targeted per-course path and drive check for external courses not already resolved above
+    const externalEntries = Array.from(courseMap.entries()).filter(
+      ([id, c]) => c.storageTier === 'external' && (!reconciledIds.has(id) || Boolean(explicitMountPath)),
+    );
     const internalEntries = Array.from(courseMap.entries()).filter(([_, c]) => c.storageTier !== 'external');
 
     for (const [id, c] of internalEntries) {
@@ -554,7 +591,38 @@ export async function reconcileVaultStorage(explicitMountPath?: string): Promise
   }
 
   const merged = Array.from(courseMap.values());
-  saveVaultCourses(merged);
+  const nextPersistentJson = JSON.stringify(stripTransientStorageFields(merged));
+  const persistentChanged = nextPersistentJson !== previousPersistentJson;
+
+  let runtimeStatusChanged = merged.length !== previousRuntimeSnapshot.size;
+  if (!runtimeStatusChanged) {
+    for (const c of merged) {
+      const prev = previousRuntimeSnapshot.get(c.id);
+      if (
+        !prev ||
+        prev.storageStatus !== c.storageStatus ||
+        prev.isExternalMissing !== Boolean(c.isExternalMissing)
+      ) {
+        runtimeStatusChanged = true;
+        break;
+      }
+    }
+  }
+
+  if (persistentChanged) {
+    saveVaultCourses(merged);
+  } else if (runtimeStatusChanged) {
+    for (const c of merged) {
+      if (c.storageStatus !== undefined || c.isExternalMissing !== undefined) {
+        runtimeStorageMap.set(c.id, {
+          storageStatus: c.storageStatus,
+          isExternalMissing: !!c.isExternalMissing,
+        });
+      }
+    }
+    window.dispatchEvent(new Event('coursenest_vault_updated'));
+  }
+
   return merged;
 }
 
@@ -1039,8 +1107,26 @@ export function getVaultAnalytics() {
     if (rawNotes) notesCount = JSON.parse(rawNotes).length;
   } catch {}
 
-  const storageSizeBytes = 142 * 1024 * 1024; // 142 MB
-  const estimatedStorageMB = 142;
+  let storageSizeBytes = 0;
+  for (const c of courses) {
+    for (const s of c.sections) {
+      for (const l of s.lessons) {
+        for (const b of l.blocks) {
+          if (typeof b.fileSizeBytes === 'number' && b.fileSizeBytes > 0) {
+            storageSizeBytes += b.fileSizeBytes;
+          }
+        }
+      }
+    }
+  }
+  if (storageSizeBytes === 0 && courses.length > 0) {
+    try {
+      storageSizeBytes = new Blob([JSON.stringify(courses)]).size;
+    } catch {
+      storageSizeBytes = JSON.stringify(courses).length;
+    }
+  }
+  const estimatedStorageMB = Math.round((storageSizeBytes / (1024 * 1024)) * 10) / 10;
 
   return {
     courseCount: courses.length,
@@ -1055,21 +1141,37 @@ export function getVaultAnalytics() {
 }
 
 // -----------------------------------------------------------------------------
-// React Hooks for Reactive Store Updates (Shared Singleton Poller - Review Item 11)
+// React Hooks for Reactive Store Updates (Single Shared Coalescing Poller)
 // -----------------------------------------------------------------------------
-let isReconcilingShared = false;
+let inflightReconciliation: Promise<CourseData[]> | null = null;
 let pollerSubscribersCount = 0;
-let pollerTimer: any = null;
+let pollerTimer: ReturnType<typeof setInterval> | null = null;
 
-async function runSharedReconciliation(): Promise<void> {
-  if (isReconcilingShared) return;
-  isReconcilingShared = true;
-  try {
-    await reconcileVaultStorage();
-  } catch (err) {
+/**
+ * Coalesces concurrent reconciliation callers onto a single in-flight promise.
+ * If an explicit mount path is supplied while a generic sweep is running,
+ * waits for the active sweep then scans the new mount path.
+ */
+export async function runSharedReconciliation(explicitMountPath?: string): Promise<CourseData[]> {
+  if (inflightReconciliation) {
+    const activeResult = await inflightReconciliation;
+    if (!explicitMountPath) {
+      return activeResult;
+    }
+  }
+
+  const task = reconcileVaultStorage(explicitMountPath).catch((err) => {
     console.warn('Background vault reconciliation error:', err);
+    return getVaultCourses();
+  });
+
+  inflightReconciliation = task;
+  try {
+    return await task;
   } finally {
-    isReconcilingShared = false;
+    if (inflightReconciliation === task) {
+      inflightReconciliation = null;
+    }
   }
 }
 
@@ -1085,11 +1187,17 @@ export function useVaultCourses(): { courses: CourseData[]; refresh: () => void 
   };
 
   useEffect(() => {
-    // Shared singleton poller lifecycle
+    // Shared singleton poller lifecycle (only runs fallback interval in desktop Electron mode)
     pollerSubscribersCount++;
     if (pollerSubscribersCount === 1) {
       runSharedReconciliation().then(() => setCourses(getVaultCourses()));
-      pollerTimer = setInterval(runSharedReconciliation, 3500);
+      const win = typeof window !== 'undefined' ? (window as any) : null;
+      const hasNativeStorage = Boolean((win?.electron || win?.__ELECTRON__)?.storage);
+      if (hasNativeStorage) {
+        pollerTimer = setInterval(() => {
+          void runSharedReconciliation();
+        }, 8000);
+      }
     } else {
       setCourses(getVaultCourses());
     }
