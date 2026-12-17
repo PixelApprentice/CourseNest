@@ -96,7 +96,7 @@ export function LibraryPage() {
       {/* Global Drag-and-Drop Overlay */}
       {isDraggingFiles && (
         <div className="fixed inset-0 z-50 bg-[var(--cn-surface)]/90 backdrop-blur-md border-4 border-dashed border-[var(--cn-primary)] flex flex-col items-center justify-center p-8 space-y-4 pointer-events-none">
-          <div className="w-20 h-20 rounded-2xl bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] flex items-center justify-center animate-bounce shadow-xl">
+          <div className="w-20 h-20 rounded-2xl bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] flex items-center justify-center animate-pulse shadow-xl">
             <IconArchive size={40} />
           </div>
           <h2 className="text-2xl font-extrabold text-[var(--cn-text-primary)]">
@@ -149,6 +149,7 @@ export function LibraryPage() {
         <div className="relative flex-1">
           <IconSearch size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--cn-text-muted)]" />
           <input
+            id="library-search-input"
             type="text"
             placeholder="Search by title, subject, or instructor..."
             value={searchQuery}
@@ -220,9 +221,9 @@ export function LibraryPage() {
         <div className="border border-dashed border-[var(--cn-border)] rounded-2xl p-12 text-center bg-[var(--cn-surface)] space-y-4">
           <IconBook size={40} className="mx-auto text-[var(--cn-text-muted)]" />
           <div className="space-y-1">
-            <h3 className="font-bold text-base text-[var(--cn-text-primary)]">
+            <h2 className="font-bold text-base text-[var(--cn-text-primary)]">
               {searchQuery ? 'No matching courses found' : 'You have no courses yet'}
-            </h3>
+            </h2>
             <p className="text-xs text-[var(--cn-text-muted)] max-w-md mx-auto">
               {searchQuery
                 ? `No courses matching "${searchQuery}". Try adjusting your keywords or clearing the filter.`
@@ -285,9 +286,9 @@ export function LibraryPage() {
               <div className="w-10 h-10 rounded-full bg-[var(--cn-warning-tint)] flex items-center justify-center shrink-0">
                 <IconAlertTriangle size={20} />
               </div>
-              <h3 className="font-bold text-base text-[var(--cn-text-primary)]">
+              <h2 className="font-bold text-base text-[var(--cn-text-primary)]">
                 Remove Course from Library?
-              </h3>
+              </h2>
             </div>
 
             <p className="text-xs text-[var(--cn-text-secondary)] leading-relaxed">

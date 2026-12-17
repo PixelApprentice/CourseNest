@@ -17,6 +17,7 @@ export function ThemeBackdropPattern({
   const rawId = useId();
   const uniqueId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
   const patternId = `${idPrefix}-${patternType}-${uniqueId}`;
+  const opacityClass = opacityClassName || 'opacity-[0.10]';
 
   if (patternType === 'none') {
     return null;
@@ -28,7 +29,7 @@ export function ThemeBackdropPattern({
         // Islamic 8-point geometric star tiling (Rub el Hizb)
         return (
           <svg
-            className={`w-full h-full ${opacityClassName || 'opacity-[0.16]'} text-[var(--cn-primary)] fill-none stroke-current`}
+            className={`w-full h-full ${opacityClass} text-[var(--cn-primary)] fill-none stroke-current`}
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>
@@ -51,7 +52,7 @@ export function ThemeBackdropPattern({
         // Sakura Blossom Petals & Floral Accent
         return (
           <svg
-            className={`w-full h-full ${opacityClassName || 'opacity-[0.16]'} text-[var(--cn-primary)] fill-current`}
+            className={`w-full h-full ${opacityClass} text-[var(--cn-primary)] fill-current`}
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>
@@ -73,7 +74,7 @@ export function ThemeBackdropPattern({
         // Toybox playful confetti & building cubes
         return (
           <svg
-            className={`w-full h-full ${opacityClassName || 'opacity-[0.16]'} text-[var(--cn-primary)] fill-current`}
+            className={`w-full h-full ${opacityClass} text-[var(--cn-primary)] fill-current`}
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>
@@ -92,7 +93,7 @@ export function ThemeBackdropPattern({
         // Cyberpunk Mecha Isometric Wireframe & HUD Corner Brackets
         return (
           <svg
-            className={`w-full h-full ${opacityClassName || 'opacity-[0.16]'} text-[var(--cn-primary)] stroke-current fill-none`}
+            className={`w-full h-full ${opacityClass} text-[var(--cn-primary)] stroke-current fill-none`}
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>
@@ -110,7 +111,7 @@ export function ThemeBackdropPattern({
         // Manga Halftone Screentone Dot-Matrix Pattern
         return (
           <svg
-            className={`w-full h-full ${opacityClassName || 'opacity-[0.14]'} text-[var(--cn-text-primary)] fill-current`}
+            className={`w-full h-full ${opacityClassName || 'opacity-[0.09]'} text-[var(--cn-text-primary)] fill-current`}
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>
@@ -127,7 +128,7 @@ export function ThemeBackdropPattern({
         // Ghibli Whimsical Foliage & Leaf Contours
         return (
           <svg
-            className={`w-full h-full ${opacityClassName || 'opacity-[0.16]'} text-[var(--cn-primary)] fill-none stroke-current`}
+            className={`w-full h-full ${opacityClass} text-[var(--cn-primary)] fill-none stroke-current`}
             xmlns="http://www.w3.org/2000/svg"
           >
             <defs>
@@ -146,7 +147,7 @@ export function ThemeBackdropPattern({
         // Obsidian 24px Micro Dot Grid
         return (
           <div
-            className={`w-full h-full ${opacityClassName || 'opacity-[0.15]'}`}
+            className={`w-full h-full ${opacityClassName || 'opacity-[0.11]'}`}
             style={{
               backgroundImage: 'radial-gradient(var(--cn-primary) 1.5px, transparent 1.5px)',
               backgroundSize: '24px 24px',
@@ -160,7 +161,7 @@ export function ThemeBackdropPattern({
     'fixed inset-0 pointer-events-none z-0 overflow-hidden select-none transition-opacity duration-300';
 
   return (
-    <div className={className || defaultWrapperClass}>
+    <div className={className || defaultWrapperClass} aria-hidden="true">
       {renderPattern()}
     </div>
   );

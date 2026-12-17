@@ -121,7 +121,7 @@ I have indexed the reading materials for **${lessonTitle || 'this lesson'}**. As
             key={index}
             type="button"
             onClick={() => onSeekTo?.(sec)}
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/40 hover:bg-[var(--cn-primary)] hover:text-white font-mono text-[11px] font-bold transition-[background-color,color,border-color,transform] duration-150 ease-out active:scale-95 mx-0.5 shadow-xs group cursor-pointer"
+            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/40 hover:bg-[var(--cn-primary)] hover:text-[var(--cn-primary-text)] font-mono text-[11px] font-bold transition-[background-color,color,border-color,transform] duration-150 ease-out active:scale-95 mx-0.5 shadow-xs group cursor-pointer"
             title={`Jump video player to ${ts}`}
           >
             <IconPlayerPlay size={10} className="group-hover:translate-x-0.5 transition-transform shrink-0" />
@@ -290,7 +290,7 @@ I have indexed the reading materials for **${lessonTitle || 'this lesson'}**. As
             className={clsx(
               'px-2 py-0.5 rounded text-[10px] transition-colors',
               pedagogicalMode === 'socratic'
-                ? 'bg-[var(--cn-primary)] text-white font-bold'
+                ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-bold'
                 : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text-primary)]'
             )}
             title="Socratic Tutor: Guides with hints and questions"
@@ -303,7 +303,7 @@ I have indexed the reading materials for **${lessonTitle || 'this lesson'}**. As
             className={clsx(
               'px-2 py-0.5 rounded text-[10px] transition-colors',
               pedagogicalMode === 'reference'
-                ? 'bg-[var(--cn-primary)] text-white font-bold'
+                ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-bold'
                 : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text-primary)]'
             )}
             title="Technical Reference: Dense bullet facts and timestamps"
@@ -316,7 +316,7 @@ I have indexed the reading materials for **${lessonTitle || 'this lesson'}**. As
             className={clsx(
               'px-2 py-0.5 rounded text-[10px] transition-colors',
               pedagogicalMode === 'quiz'
-                ? 'bg-[var(--cn-primary)] text-white font-bold'
+                ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-bold'
                 : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text-primary)]'
             )}
             title="Active Recall Quiz: Generates self-test questions"
@@ -368,9 +368,9 @@ I have indexed the reading materials for **${lessonTitle || 'this lesson'}**. As
               className={clsx(
                 'rounded-xl p-3 leading-relaxed whitespace-pre-wrap transition-colors',
                 m.sender === 'user'
-                  ? 'bg-[var(--cn-primary)] text-white font-medium rounded-tr-xs'
+                  ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-medium rounded-tr-xs'
                   : m.error
-                  ? 'bg-red-500/10 border border-red-500/25 text-red-500 rounded-tl-xs'
+                  ? 'bg-[var(--cn-danger-tint)] border border-[var(--cn-danger)]/30 text-[var(--cn-danger)] rounded-tl-xs'
                   : 'bg-[var(--cn-surface-subtle)] border border-[var(--cn-border)] text-[var(--cn-text-primary)] rounded-tl-xs',
               )}
             >
@@ -506,7 +506,7 @@ I have indexed the reading materials for **${lessonTitle || 'this lesson'}**. As
           <button
             type="submit"
             disabled={!inputQuestion.trim() || isLoading}
-            className="absolute right-1.5 p-1.5 rounded-lg bg-[var(--cn-primary)] text-white hover:opacity-90 disabled:opacity-30 disabled:hover:opacity-30 transition-all active:scale-95 cursor-pointer shadow-xs"
+            className="absolute right-1.5 p-1.5 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] hover:opacity-90 disabled:opacity-30 disabled:hover:opacity-30 transition-all active:scale-95 cursor-pointer shadow-xs"
             title="Send question"
           >
             <IconSend size={13} />

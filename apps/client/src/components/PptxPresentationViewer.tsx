@@ -1,18 +1,18 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import JSZip from 'jszip';
-import { 
-  IconPresentation, 
-  IconChevronLeft, 
-  IconChevronRight, 
-  IconMaximize, 
-  IconMinimize, 
-  IconX, 
-  IconVolume, 
-  IconBrain, 
-  IconLayoutGrid, 
+import {
+  IconPresentation,
+  IconChevronLeft,
+  IconChevronRight,
+  IconMaximize,
+  IconMinimize,
+  IconX,
+  IconVolume,
+  IconBrain,
+  IconLayoutGrid,
   IconNotes,
   IconCheck,
-  IconLayoutColumns
+  IconLayoutColumns,
 } from '@tabler/icons-react';
 import { speakNarration, stopNarration } from '../lib/audibleSuite';
 
@@ -58,7 +58,9 @@ export function PptxPresentationViewer({
   const [showGrid, setShowGrid] = useState(false);
   const [isReadingAloud, setIsReadingAloud] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [parseError, setParseError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (activeSlideNumber && activeSlideNumber >= 1 && activeSlideNumber <= slides.length) {
@@ -66,18 +68,28 @@ export function PptxPresentationViewer({
     }
   }, [activeSlideNumber, slides.length]);
 
-  // Parse real PPTX ZIP file if provided
+  // Parse real PPTX ZIP file if provided, resetting cleanly on source change
   useEffect(() => {
-    if (!fileBlob) return;
+    if (!fileBlob) {
+      setSlides(initialSlides || []);
+      setCurrentSlideIndex(0);
+      setParseError(null);
+      setIsLoading(false);
+      return;
+    }
 
     let isMounted = true;
     setIsLoading(true);
+    setParseError(null);
+    setSlides(initialSlides || []);
+    setCurrentSlideIndex(0);
 
     async function parsePptx(blobOrData: Blob | ArrayBuffer | string) {
       try {
         let arrayBuffer: ArrayBuffer;
         if (typeof blobOrData === 'string') {
           const res = await fetch(blobOrData);
+          if (!res.ok) throw new Error(`Unable to load slide archive (${res.status})`);
           arrayBuffer = await res.arrayBuffer();
         } else if (blobOrData instanceof Blob) {
           arrayBuffer = await blobOrData.arrayBuffer();
@@ -85,7 +97,17 @@ export function PptxPresentationViewer({
           arrayBuffer = blobOrData;
         }
 
-        const zip = await JSZip.loadAsync(arrayBuffer);
+        const isLegacyPpt = filename.toLowerCase().endsWith('.ppt');
+        let zip: JSZip;
+        try {
+          zip = await JSZip.loadAsync(arrayBuffer);
+        } catch {
+          if (isLegacyPpt) {
+            throw new Error('Legacy binary .ppt files are not OOXML slide packages. Convert to .pptx to preview inline.');
+          }
+          throw new Error('Could not unpack presentation archive (.pptx). The file may be encrypted or incomplete.');
+        }
+
         const slideFiles = Object.keys(zip.files)
           .filter((f) => /^ppt\/slides\/slide\d+\.xml$/i.test(f))
           .sort((a, b) => {
@@ -95,46 +117,81 @@ export function PptxPresentationViewer({
           });
 
         if (slideFiles.length === 0) {
-          setIsLoading(false);
+          if (isMounted) setSlides([]);
           return;
         }
 
         const parsed: PptxSlide[] = [];
+        const parser = new DOMParser();
 
         for (let i = 0; i < slideFiles.length; i++) {
           const slideFileName = slideFiles[i];
           if (!slideFileName || !zip.files[slideFileName]) continue;
           const xmlContent = await zip.files[slideFileName]!.async('string');
-          
-          // Basic DOM parsing of slide XML text nodes (<a:t>)
-          const parser = new DOMParser();
           const doc = parser.parseFromString(xmlContent, 'application/xml');
-          const paragraphs = Array.from(doc.getElementsByTagNameNS('*', 'p'));
 
+          // Group table rows neatly as pipe-delimited lines, otherwise read paragraphs
+          const rows = Array.from(doc.getElementsByTagNameNS('*', 'tr'));
+          const tableParagraphs = new Set<Element>();
+          const tableLines: string[] = [];
+          for (const row of rows) {
+            const cells = Array.from(row.getElementsByTagNameNS('*', 'tc'));
+            const cellTexts = cells
+              .map((cell) => {
+                const cellPs = Array.from(cell.getElementsByTagNameNS('*', 'p'));
+                cellPs.forEach((p) => tableParagraphs.add(p));
+                return cellPs
+                  .map((p) =>
+                    Array.from(p.getElementsByTagNameNS('*', 't'))
+                      .map((t) => t.textContent || '')
+                      .join('')
+                      .trim()
+                  )
+                  .filter(Boolean)
+                  .join(' ');
+              })
+              .filter(Boolean);
+            if (cellTexts.length > 0) {
+              tableLines.push(cellTexts.join(' | '));
+            }
+          }
+
+          const paragraphs = Array.from(doc.getElementsByTagNameNS('*', 'p'));
           let slideTitle = `Slide ${i + 1}`;
+          let hasExplicitTitle = false;
           const bullets: string[] = [];
 
-          paragraphs.forEach((p, pIdx) => {
-            const textNodes = Array.from(p.getElementsByTagNameNS('*', 't'));
-            const text = textNodes.map((t) => t.textContent || '').join('').trim();
-            if (!text) return;
+          for (const p of paragraphs) {
+            if (tableParagraphs.has(p)) continue;
+            const text = Array.from(p.getElementsByTagNameNS('*', 't'))
+              .map((t) => t.textContent || '')
+              .join('')
+              .trim();
+            if (!text) continue;
 
-            if (pIdx === 0 && text.length < 120) {
+            if (!hasExplicitTitle && text.length < 140) {
               slideTitle = text;
-            } else {
+              hasExplicitTitle = true;
+            } else if (text !== slideTitle) {
               bullets.push(text);
             }
-          });
+          }
 
-          // Check for notes slide
-          let notes: string | undefined = undefined;
-          const notesFileName = `ppt/notesSlides/notesSlide${i + 1}.xml`;
+          for (const tl of tableLines) {
+            bullets.push(tl);
+          }
+
+          // Match exact notesSlide relationship or ordinal fallback
+          let notes: string | undefined;
+          const slideNum = slideFileName.match(/slide(\d+)\.xml/i)?.[1] || String(i + 1);
+          const notesFileName = `ppt/notesSlides/notesSlide${slideNum}.xml`;
           if (zip.files[notesFileName]) {
             const notesXml = await zip.files[notesFileName]!.async('string');
             const notesDoc = parser.parseFromString(notesXml, 'application/xml');
             const notesTexts = Array.from(notesDoc.getElementsByTagNameNS('*', 't'))
               .map((t) => t.textContent || '')
               .join(' ')
+              .replace(/\s+\d+$/, '')
               .trim();
             if (notesTexts) notes = notesTexts;
           }
@@ -142,17 +199,20 @@ export function PptxPresentationViewer({
           parsed.push({
             slideNumber: i + 1,
             title: slideTitle,
-            bullets: bullets.length > 0 ? bullets : ['(No bullet text found on this slide)'],
+            bullets: bullets.length > 0 ? bullets : ['(Visual / diagram slide — no extracted bullet text)'],
             notes,
           });
         }
 
-        if (isMounted && parsed.length > 0) {
+        if (isMounted) {
           setSlides(parsed);
           setCurrentSlideIndex(0);
         }
       } catch (err) {
-        console.warn('Failed to parse uploaded PPTX, using fallback template:', err);
+        if (isMounted) {
+          setSlides([]);
+          setParseError(err instanceof Error ? err.message : 'Unable to parse presentation slides.');
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -164,7 +224,7 @@ export function PptxPresentationViewer({
       isMounted = false;
       stopNarration();
     };
-  }, [fileBlob]);
+  }, [fileBlob, initialSlides, filename]);
 
   const activeSlide = slides.length > 0 ? (slides[currentSlideIndex] || slides[0] || null) : null;
 
@@ -182,25 +242,44 @@ export function PptxPresentationViewer({
     setIsReadingAloud(false);
   }, [slides.length]);
 
-  // Keyboard navigation
+  // Scoped keyboard navigation: avoids hijacking typing or docked video shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (isFullscreen) {
+          setIsFullscreen(false);
+          return;
+        }
+        if (isModal && onClose) {
+          onClose();
+        }
+        return;
+      }
+
+      const isFocusedInsideStage = stageRef.current?.contains(document.activeElement);
+      if (!isModal && !isFullscreen && !isFocusedInsideStage) {
+        return;
+      }
+
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && tag !== 'BUTTON')) {
         e.preventDefault();
         goToNext();
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
         goToPrev();
-      } else if (e.key === 'Escape' && isFullscreen) {
-        setIsFullscreen(false);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToNext, goToPrev, isFullscreen]);
+  }, [goToNext, goToPrev, isFullscreen, isModal, onClose]);
 
-  // Read slide text aloud
   const handleReadAloud = () => {
     if (!activeSlide) return;
     if (isReadingAloud) {
@@ -232,107 +311,127 @@ export function PptxPresentationViewer({
   const containerClasses = isFullscreen
     ? 'fixed inset-0 z-50 bg-[var(--cn-bg)] text-[var(--cn-text-primary)] flex flex-col'
     : isModal
-    ? 'fixed inset-4 sm:inset-10 z-50 rounded-2xl bg-[var(--cn-surface)] text-[var(--cn-text-primary)] border border-[var(--cn-border)] shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl'
+    ? 'fixed inset-3 sm:inset-8 z-50 rounded-2xl bg-[var(--cn-surface)] text-[var(--cn-text-primary)] border border-[var(--cn-border)] shadow-2xl flex flex-col overflow-hidden backdrop-blur-xl'
     : 'w-full h-full rounded-none bg-[var(--cn-surface)] text-[var(--cn-text-primary)] border-0 flex flex-col overflow-hidden shadow-none';
 
   return (
-    <div className={containerClasses}>
+    <div
+      ref={stageRef}
+      tabIndex={-1}
+      role={isModal || isFullscreen ? 'dialog' : undefined}
+      aria-modal={isModal || isFullscreen ? true : undefined}
+      aria-label={`Presentation viewer: ${filename}`}
+      className={`${containerClasses} focus:outline-none`}
+    >
       {/* Top Header Bar */}
-      <header className="h-14 px-5 border-b border-[var(--cn-border)] bg-[var(--cn-surface-subtle)] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3 truncate">
-          <div className="w-8 h-8 rounded-lg bg-[var(--cn-primary)]/15 text-[var(--cn-primary)] flex items-center justify-center shrink-0">
+      <header className="min-h-14 px-3.5 sm:px-5 py-2 border-b border-[var(--cn-border)] bg-[var(--cn-surface-subtle)] flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="w-8 h-8 rounded-lg bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] flex items-center justify-center shrink-0">
             <IconPresentation size={18} />
           </div>
-          <div>
-            <h2 className="text-xs font-semibold tracking-wide text-[var(--cn-text-primary)] truncate max-w-sm sm:max-w-md">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-xs font-semibold tracking-wide text-[var(--cn-text-primary)] truncate">
               {filename}
             </h2>
-            <p className="text-[11px] text-[var(--cn-text-muted)]">
-              PowerPoint Slide Deck • {slides.length} Slides • {(fileSizeBytes / (1024 * 1024)).toFixed(1)} MB {isLoading ? '• Parsing Slides...' : ''}
+            <p className="text-[11px] text-[var(--cn-text-muted)] truncate font-mono">
+              Slide Deck • {slides.length} Slides{fileSizeBytes > 0 ? ` • ${(fileSizeBytes / (1024 * 1024)).toFixed(1)} MB` : ''}{isLoading ? ' • Parsing...' : ''}
             </p>
           </div>
         </div>
 
         {/* Header Actions */}
-        <div className="flex items-center gap-2">
-          {/* Read Aloud Button */}
-          <button
-            onClick={handleReadAloud}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              isReadingAloud 
-                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' 
-                : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)] border border-[var(--cn-border)]'
-            }`}
-            title="Read Current Slide Aloud"
-          >
-            <IconVolume size={14} className={isReadingAloud ? 'animate-pulse' : ''} />
-            <span className="hidden sm:inline">{isReadingAloud ? 'Speaking...' : 'Listen'}</span>
-          </button>
-
-          {/* Ask AI Button */}
-          {onAskAi && (
+        <div className="flex items-center gap-1.5 shrink-0">
+          {activeSlide && (
             <button
-              onClick={handleAskAi}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--cn-primary)] text-[var(--cn-primary-text)] hover:brightness-110 transition-colors shadow-sm"
-              title="Explain This Slide with AI Study Buddy"
+              type="button"
+              onClick={handleReadAloud}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                isReadingAloud
+                  ? 'bg-[var(--cn-success-tint)] text-[var(--cn-success)] border border-[var(--cn-success)]/40 font-semibold'
+                  : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)] border border-[var(--cn-border)]'
+              }`}
+              title="Read Current Slide Aloud"
+              aria-label="Read Current Slide Aloud"
             >
-              <IconBrain size={14} />
-              <span className="hidden sm:inline">Ask AI</span>
+              <IconVolume size={14} className={isReadingAloud ? 'animate-pulse' : ''} />
+              {!isDocked && <span className="hidden sm:inline">{isReadingAloud ? 'Speaking...' : 'Listen'}</span>}
             </button>
           )}
 
-          {/* Toggle Grid Overview */}
-          <button
-            onClick={() => setShowGrid(!showGrid)}
-            className={`p-2 rounded-lg text-xs border border-[var(--cn-border)] transition-colors ${
-              showGrid ? 'bg-[var(--cn-primary-tint)] text-[var(--cn-primary)]' : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)]'
-            }`}
-            title="Grid Overview"
-          >
-            <IconLayoutGrid size={15} />
-          </button>
+          {onAskAi && activeSlide && (
+            <button
+              type="button"
+              onClick={handleAskAi}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--cn-primary)] text-[var(--cn-primary-text)] hover:bg-[var(--cn-primary-hover)] transition-colors shadow-xs cursor-pointer"
+              title="Explain This Slide with AI Study Buddy"
+              aria-label="Ask AI about this slide"
+            >
+              <IconBrain size={14} />
+              {!isDocked && <span className="hidden sm:inline">Ask AI</span>}
+            </button>
+          )}
 
-          {/* Toggle Notes */}
-          <button
-            onClick={() => setShowNotes(!showNotes)}
-            className={`p-2 rounded-lg text-xs border border-[var(--cn-border)] transition-colors ${
-              showNotes ? 'bg-[var(--cn-primary-tint)] text-[var(--cn-primary)]' : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)]'
-            }`}
-            title="Toggle Presenter Notes"
-          >
-            <IconNotes size={15} />
-          </button>
+          {slides.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setShowGrid(!showGrid)}
+              className={`p-2 rounded-lg text-xs border border-[var(--cn-border)] transition-colors cursor-pointer ${
+                showGrid ? 'bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border-[var(--cn-primary)]/40' : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)]'
+              }`}
+              title="Grid Overview"
+              aria-label="Toggle slide grid overview"
+            >
+              <IconLayoutGrid size={15} />
+            </button>
+          )}
 
-          {/* Dock / Undock Workbench Toggle */}
+          {activeSlide && (
+            <button
+              type="button"
+              onClick={() => setShowNotes(!showNotes)}
+              className={`p-2 rounded-lg text-xs border border-[var(--cn-border)] transition-colors cursor-pointer ${
+                showNotes ? 'bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border-[var(--cn-primary)]/40' : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)]'
+              }`}
+              title="Toggle Presenter Notes"
+              aria-label="Toggle speaker notes"
+            >
+              <IconNotes size={15} />
+            </button>
+          )}
+
           {onToggleDock && (
             <button
+              type="button"
               onClick={onToggleDock}
-              className={`p-2 rounded-lg text-xs border border-[var(--cn-border)] transition-colors ${
+              className={`p-2 rounded-lg text-xs border border-[var(--cn-border)] transition-colors cursor-pointer hidden lg:inline-flex ${
                 isDocked
                   ? 'bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border-[var(--cn-primary)]/40 font-bold'
                   : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)]'
               }`}
               title={isDocked ? 'Expand to Full Screen Modal' : 'Dock Side-by-Side (Split Workbench)'}
+              aria-label={isDocked ? 'Expand presentation to modal' : 'Dock presentation side-by-side'}
             >
               <IconLayoutColumns size={15} />
             </button>
           )}
 
-          {/* Fullscreen Toggle */}
           <button
+            type="button"
             onClick={() => setIsFullscreen(!isFullscreen)}
-            className="p-2 rounded-lg text-xs text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)] border border-[var(--cn-border)] transition-colors"
+            className="p-2 rounded-lg text-xs text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)] border border-[var(--cn-border)] transition-colors cursor-pointer"
             title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Slideshow'}
+            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Slideshow'}
           >
             {isFullscreen ? <IconMinimize size={15} /> : <IconMaximize size={15} />}
           </button>
 
-          {/* Close Modal */}
           {onClose && (
             <button
+              type="button"
               onClick={onClose}
-              className="p-2 rounded-lg text-xs text-[var(--cn-text-secondary)] hover:text-red-400 hover:bg-red-500/20 border border-[var(--cn-border)] transition-colors"
-              title="Close Presentation"
+              className="p-2 rounded-lg text-xs text-[var(--cn-text-secondary)] hover:text-[var(--cn-danger)] hover:bg-[var(--cn-danger-tint)] border border-[var(--cn-border)] transition-colors cursor-pointer"
+              title="Close Presentation (Esc)"
+              aria-label="Close Presentation"
             >
               <IconX size={16} />
             </button>
@@ -341,25 +440,27 @@ export function PptxPresentationViewer({
       </header>
 
       {/* Main Presentation Stage */}
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="flex-1 flex overflow-hidden relative min-h-0">
         {!activeSlide || slides.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[var(--cn-bg)]">
+          <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-8 text-center bg-[var(--cn-bg)]">
             <div className="w-16 h-16 rounded-2xl bg-[var(--cn-surface)] border border-[var(--cn-border)] flex items-center justify-center text-[var(--cn-text-muted)] mb-4 shadow-sm">
               <IconPresentation size={32} />
             </div>
             <h3 className="text-base font-semibold text-[var(--cn-text-primary)] mb-1">
-              {isLoading ? 'Parsing Presentation Slides...' : 'No Presentation Slides Available'}
+              {isLoading ? 'Parsing Presentation Slides...' : parseError ? 'Unable to Render Slide Deck' : 'No Presentation Slides Available'}
             </h3>
-            <p className="text-xs text-[var(--cn-text-secondary)] max-w-sm">
+            <p className="text-xs text-[var(--cn-text-secondary)] max-w-sm leading-relaxed">
               {isLoading
-                ? 'Decompressing slide packages and parsing XML contents...'
-                : 'This presentation contains no extracted slides. Import a course archive with slide decks (.pptx) to view slides here.'}
+                ? 'Decompressing slide packages and parsing OOXML contents...'
+                : parseError
+                ? parseError
+                : 'No OOXML slide files were found for this lesson. Upload a .pptx presentation in Course Studio or import an archive containing .pptx slides.'}
             </p>
           </div>
         ) : (
           <>
-            {/* Left Slide Thumbnails Rail (Collapsible in grid mode) */}
-            {!showGrid && (
+            {/* Left Slide Thumbnails Rail (Hidden when docked or in grid mode so slides stay spacious) */}
+            {!showGrid && !isDocked && (
               <aside className="w-48 sm:w-56 border-r border-[var(--cn-border)] bg-[var(--cn-surface-subtle)]/70 overflow-y-auto p-3 space-y-2.5 shrink-0 hidden md:block">
                 <div className="text-[11px] uppercase font-bold tracking-wider text-[var(--cn-text-muted)] px-1 mb-2">
                   Slides ({slides.length})
@@ -368,25 +469,26 @@ export function PptxPresentationViewer({
                   const isSelected = idx === currentSlideIndex;
                   return (
                     <button
+                      type="button"
                       key={slide.slideNumber}
                       onClick={() => {
                         setCurrentSlideIndex(idx);
                         stopNarration();
                         setIsReadingAloud(false);
                       }}
-                      className={`w-full text-left p-2.5 rounded-xl border transition-all duration-150 ${
+                      className={`w-full text-left p-2.5 rounded-xl border transition-all duration-150 cursor-pointer ${
                         isSelected
-                          ? 'border-[var(--cn-primary)] bg-[var(--cn-primary-tint)] shadow-md ring-1 ring-[var(--cn-primary)]/30'
+                          ? 'border-[var(--cn-primary)] bg-[var(--cn-primary-tint)] shadow-sm ring-1 ring-[var(--cn-primary)]/30'
                           : 'border-[var(--cn-border)] bg-[var(--cn-surface)] hover:bg-[var(--cn-surface-hover)]'
                       }`}
                     >
                       <div className="flex items-center justify-between text-[11px] text-[var(--cn-text-muted)] mb-1">
                         <span className="font-mono font-bold">#{slide.slideNumber}</span>
-                        {slide.notes && <IconNotes size={11} className="text-amber-400" />}
+                        {slide.notes && <IconNotes size={11} className="text-[var(--cn-warning)]" />}
                       </div>
-                      <h4 className="text-xs font-semibold text-[var(--cn-text-primary)] line-clamp-2 leading-tight">
+                      <h3 className="text-xs font-semibold text-[var(--cn-text-primary)] line-clamp-2 leading-tight">
                         {slide.title}
-                      </h4>
+                      </h3>
                     </button>
                   );
                 })}
@@ -395,16 +497,18 @@ export function PptxPresentationViewer({
 
             {/* Center Presentation Viewport */}
             {showGrid ? (
-              /* Grid View Mode */
-              <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 bg-[var(--cn-bg)]">
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 bg-[var(--cn-bg)] content-start">
                 {slides.map((slide, idx) => (
-                  <div
+                  <button
+                    type="button"
                     key={slide.slideNumber}
                     onClick={() => {
                       setCurrentSlideIndex(idx);
                       setShowGrid(false);
                     }}
-                    className="aspect-video p-4 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] hover:border-[var(--cn-primary)] hover:scale-[1.02] transition-all cursor-pointer flex flex-col justify-between shadow-lg group"
+                    className={`aspect-video p-4 rounded-xl border text-left bg-[var(--cn-surface)] hover:border-[var(--cn-primary)] transition-all cursor-pointer flex flex-col justify-between shadow-sm group ${
+                      idx === currentSlideIndex ? 'border-[var(--cn-primary)] ring-1 ring-[var(--cn-primary)]/40' : 'border-[var(--cn-border)]'
+                    }`}
                   >
                     <div>
                       <div className="text-[11px] font-mono text-[var(--cn-text-muted)] mb-1">Slide {slide.slideNumber}</div>
@@ -415,53 +519,49 @@ export function PptxPresentationViewer({
                         {slide.bullets[0]}
                       </p>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-[var(--cn-text-muted)] pt-2 border-t border-[var(--cn-border)]">
+                    <div className="flex items-center justify-between text-[11px] text-[var(--cn-text-muted)] pt-2 border-t border-[var(--cn-border)] w-full">
                       <span>{slide.bullets.length} items</span>
-                      {slide.notes && <span className="text-amber-400 font-mono">Notes attached</span>}
+                      {slide.notes && <span className="text-[var(--cn-warning)] font-mono">Notes attached</span>}
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             ) : (
               /* Single Slide Presentation Canvas */
-              <div className="flex-1 flex flex-col overflow-y-auto p-4 sm:p-8 items-center justify-center bg-[var(--cn-bg)]">
-                {/* 16:9 Slide Canvas */}
-                <div className="w-full max-w-4xl aspect-video rounded-2xl border border-[var(--cn-border)] bg-[var(--cn-surface)] shadow-2xl p-6 sm:p-10 flex flex-col justify-between relative overflow-hidden select-text">
-                  {/* Subtle slide watermark background */}
-                  <div className="absolute -right-12 -bottom-12 w-64 h-64 rounded-full bg-[var(--cn-primary)]/5 blur-3xl pointer-events-none" />
-
+              <div className="flex-1 flex flex-col overflow-y-auto p-3 sm:p-6 items-center justify-start sm:justify-center bg-[var(--cn-bg)]">
+                <div className="w-full max-w-4xl min-h-[280px] sm:aspect-video rounded-2xl border border-[var(--cn-border)] bg-[var(--cn-surface)] shadow-xl p-5 sm:p-8 flex flex-col justify-between relative overflow-y-auto select-text">
                   {/* Slide Header */}
                   <div>
-                    <div className="flex items-center justify-between text-[11px] text-[var(--cn-text-muted)] uppercase font-mono tracking-wider mb-3">
-                      <span>{filename}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-[var(--cn-primary-tint)] border border-[var(--cn-border)] font-bold text-[var(--cn-primary)]">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--cn-text-muted)] uppercase font-mono tracking-wider mb-2.5">
+                      <span className="truncate">{filename}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--cn-primary-tint)] border border-[var(--cn-border)] font-bold text-[var(--cn-primary)] shrink-0">
                         Slide {activeSlide.slideNumber} / {slides.length}
                       </span>
                     </div>
-                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--cn-text-primary)] border-b border-[var(--cn-border)] pb-4">
+                    <h3 className="text-lg sm:text-2xl font-bold tracking-tight text-[var(--cn-text-primary)] border-b border-[var(--cn-border)] pb-3 text-balance">
                       {activeSlide.title}
-                    </h1>
+                    </h3>
                   </div>
 
                   {/* Slide Body Bullets */}
-                  <div className="my-auto py-4 space-y-3">
+                  <div className="my-auto py-4 space-y-2.5">
                     {activeSlide.bullets.map((bullet, bIdx) => (
-                      <div key={bIdx} className="flex items-start gap-3">
-                        <span className="w-2 h-2 rounded-full bg-orange-400 mt-2 shrink-0 shadow-sm" />
+                      <div key={bIdx} className="flex items-start gap-2.5">
+                        <span className="w-2 h-2 rounded-full bg-[var(--cn-primary)] mt-2 shrink-0" />
                         <p className="text-sm sm:text-base text-[var(--cn-text-secondary)] leading-relaxed font-normal">
                           {bullet}
                         </p>
                       </div>
                     ))}
 
-                    {/* Optional Embedded Code Snippet */}
                     {activeSlide.codeSnippet && (
-                      <div className="mt-4 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface-subtle)] p-3 font-mono text-xs text-emerald-400 relative group">
+                      <div className="mt-4 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface-subtle)] p-3 font-mono text-xs text-[var(--cn-text-primary)] relative group">
                         <button
+                          type="button"
                           onClick={() => handleCopyCode(activeSlide.codeSnippet!)}
-                          className="absolute top-2 right-2 px-2 py-1 rounded bg-[var(--cn-surface)] text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] text-[11px] border border-[var(--cn-border)] flex items-center gap-1"
+                          className="absolute top-2 right-2 px-2 py-1 rounded bg-[var(--cn-surface)] text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] text-[11px] border border-[var(--cn-border)] flex items-center gap-1 cursor-pointer"
                         >
-                          {copiedCode ? <IconCheck size={12} className="text-emerald-400" /> : null}
+                          {copiedCode ? <IconCheck size={12} className="text-[var(--cn-success)]" /> : null}
                           <span>{copiedCode ? 'Copied' : 'Copy Code'}</span>
                         </button>
                         <pre className="overflow-x-auto whitespace-pre-wrap">{activeSlide.codeSnippet}</pre>
@@ -470,7 +570,7 @@ export function PptxPresentationViewer({
                   </div>
 
                   {/* Slide Footer */}
-                  <div className="flex items-center justify-between text-[11px] text-[var(--cn-text-muted)] pt-3 border-t border-[var(--cn-border)]">
+                  <div className="flex items-center justify-between text-[11px] text-[var(--cn-text-muted)] pt-3 border-t border-[var(--cn-border)] shrink-0">
                     <span>CourseNest Slide Deck Reader</span>
                     <span className="font-mono">Page {activeSlide.slideNumber}</span>
                   </div>
@@ -478,12 +578,12 @@ export function PptxPresentationViewer({
 
                 {/* Expandable Presenter Notes Drawer */}
                 {showNotes && activeSlide.notes && (
-                  <div className="w-full max-w-4xl mt-4 p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-[var(--cn-text-primary)] text-xs">
-                    <div className="flex items-center gap-2 font-semibold uppercase tracking-wider text-[11px] text-amber-500 mb-1">
+                  <div className="w-full max-w-4xl mt-3 p-4 rounded-xl border border-[var(--cn-warning)]/30 bg-[var(--cn-warning-tint)] text-[var(--cn-text-primary)] text-xs shrink-0">
+                    <div className="flex items-center gap-2 font-semibold uppercase tracking-wider text-[11px] text-[var(--cn-warning)] mb-1">
                       <IconNotes size={13} />
                       <span>Speaker Notes</span>
                     </div>
-                    <p className="leading-relaxed whitespace-pre-wrap">{activeSlide.notes}</p>
+                    <p className="leading-relaxed whitespace-pre-wrap text-[var(--cn-text-secondary)]">{activeSlide.notes}</p>
                   </div>
                 )}
               </div>
@@ -493,34 +593,38 @@ export function PptxPresentationViewer({
       </div>
 
       {/* Bottom Sticky Presentation Control Bar */}
-      <footer className="h-16 px-6 border-t border-[var(--cn-border)] bg-[var(--cn-surface-subtle)] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
+      <footer className="h-14 px-4 sm:px-6 border-t border-[var(--cn-border)] bg-[var(--cn-surface-subtle)] flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3">
           <button
+            type="button"
             onClick={goToPrev}
             disabled={!activeSlide || currentSlideIndex === 0}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--cn-border)] text-xs font-semibold text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)] disabled:opacity-30 disabled:pointer-events-none transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-[var(--cn-border)] text-xs font-semibold text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
           >
             <IconChevronLeft size={16} />
-            <span className="hidden sm:inline">Previous Slide</span>
+            {!isDocked && <span className="hidden sm:inline">Previous</span>}
           </button>
 
-          <span className="text-xs font-mono text-[var(--cn-text-muted)]">
+          <span className="text-xs font-mono text-[var(--cn-text-secondary)] whitespace-nowrap tabular-nums">
             {activeSlide ? currentSlideIndex + 1 : 0} / {slides.length}
           </span>
 
           <button
+            type="button"
             onClick={goToNext}
             disabled={!activeSlide || currentSlideIndex === slides.length - 1}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--cn-primary)] hover:brightness-110 text-xs font-semibold text-[var(--cn-primary-text)] disabled:opacity-30 disabled:pointer-events-none transition-colors shadow-sm"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[var(--cn-primary)] hover:bg-[var(--cn-primary-hover)] text-xs font-semibold text-[var(--cn-primary-text)] disabled:opacity-30 disabled:pointer-events-none transition-colors shadow-xs cursor-pointer"
           >
-            <span className="hidden sm:inline">Next Slide</span>
+            {!isDocked && <span className="hidden sm:inline">Next</span>}
             <IconChevronRight size={16} />
           </button>
         </div>
 
-        <div className="text-[11px] text-[var(--cn-text-muted)] hidden md:block">
-          Use <kbd className="px-1.5 py-0.5 rounded bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-text-secondary)]">Space</kbd> or <kbd className="px-1.5 py-0.5 rounded bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-text-secondary)]">Arrows</kbd> to advance
-        </div>
+        {!isDocked && (
+          <div className="text-[11px] text-[var(--cn-text-muted)] hidden md:block">
+            Use <kbd className="px-1.5 py-0.5 rounded bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-text-secondary)]">Space</kbd> or <kbd className="px-1.5 py-0.5 rounded bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-text-secondary)]">Arrows</kbd> to advance
+          </div>
+        )}
       </footer>
     </div>
   );

@@ -11,20 +11,9 @@ export const ThemeScenicBackdrop: React.FC = () => {
         // 🕌 Halal Edition: Grand Ottoman & Andalusian Mosque Outline, Minarets, Arched Colonnades & Arabesque
         return (
           <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
-            {/* Islamic 8-Point Rub el Hizb Geometric Tiling Texture */}
-            <svg className="absolute inset-0 w-full h-full opacity-[0.18] text-[#047857]" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="halal-tile-bg" width="80" height="80" patternUnits="userSpaceOnUse">
-                  <polygon points="40,8 47,26 65,20 57,37 72,40 57,43 65,60 47,54 40,72 33,54 15,60 23,43 8,40 23,37 15,20 33,26" fill="none" stroke="currentColor" strokeWidth="1.4" />
-                  <rect x="22" y="22" width="36" height="36" fill="none" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" />
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#halal-tile-bg)" />
-            </svg>
-
             {/* Grand Mosque Skyline Vector Illustration at Bottom-Right & Center */}
             <svg
-              className="absolute right-0 bottom-0 w-full max-w-4xl h-80 sm:h-96 opacity-[0.28] text-[#047857] transition-opacity duration-300 ease-out"
+              className="absolute right-0 bottom-0 w-full max-w-4xl h-80 sm:h-96 opacity-[0.16] text-[var(--cn-primary)] transition-opacity duration-300 ease-out"
               viewBox="0 0 1000 400"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
@@ -82,22 +71,11 @@ export const ThemeScenicBackdrop: React.FC = () => {
         );
 
       case 'manga_screentone_burst':
-        // 💥 Manga Screentone: Action Speedlines, Comic Frame Outlines & Halftone Dot Overlay
+        // 💥 Manga Screentone: Action Speedlines & Comic Frame Accent
         return (
           <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
-            {/* Halftone Screentone Matrix */}
-            <svg className="absolute inset-0 w-full h-full opacity-[0.10] text-[var(--cn-text-primary)]" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="manga-tone-pat" width="20" height="20" patternUnits="userSpaceOnUse">
-                  <circle cx="5" cy="5" r="1.8" fill="currentColor" />
-                  <circle cx="15" cy="15" r="1.8" fill="currentColor" />
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#manga-tone-pat)" />
-            </svg>
-
             {/* Dynamic Comic Speedlines Radiating from Center-Right */}
-            <svg className="absolute inset-0 w-full h-full opacity-[0.12] text-[var(--cn-primary)]" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+            <svg className="absolute inset-0 w-full h-full opacity-[0.09] text-[var(--cn-primary)]" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
               <line x1="100%" y1="20%" x2="0%" y2="0%" stroke="currentColor" strokeWidth="3" strokeDasharray="120 40" />
               <line x1="100%" y1="20%" x2="0%" y2="35%" stroke="currentColor" strokeWidth="2" strokeDasharray="160 60" />
               <line x1="100%" y1="20%" x2="0%" y2="70%" stroke="currentColor" strokeWidth="3.5" strokeDasharray="200 80" />
@@ -116,21 +94,9 @@ export const ThemeScenicBackdrop: React.FC = () => {
         // 🌸 Sakura Bloom: Japanese Garden Arch Bridge, Mt. Fuji Contour & Weeping Petals
         return (
           <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
-            {/* Drifting Petals Backdrop */}
-            <svg className="absolute inset-0 w-full h-full opacity-[0.13] text-[#EC4899] fill-current" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="sakura-garden-pat" width="120" height="120" patternUnits="userSpaceOnUse">
-                  <path d="M25,25 C25,12 18,5 25,2 C32,5 25,12 25,25 Z" transform="rotate(28 25 25)" />
-                  <path d="M85,75 C85,62 78,55 85,52 C92,55 85,62 85,75 Z" transform="rotate(-40 85 75)" />
-                  <circle cx="50" cy="95" r="2.5" opacity="0.8" />
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#sakura-garden-pat)" />
-            </svg>
-
             {/* Mt. Fuji & Japanese Garden Bridge Silhouette at Bottom */}
             <svg
-              className="absolute right-0 bottom-0 w-full max-w-3xl h-72 opacity-[0.18] text-[#EC4899] transition-opacity duration-300 ease-out"
+              className="absolute right-0 bottom-0 w-full max-w-3xl h-72 opacity-[0.15] text-[#EC4899] transition-opacity duration-300 ease-out"
               viewBox="0 0 800 300"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
@@ -159,21 +125,9 @@ export const ThemeScenicBackdrop: React.FC = () => {
         // 🧸 Toybox Bubbly: 3D Toy Castle Blocks, Bouncy Hills & Hot Air Balloon
         return (
           <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
-            {/* Playful Confetti Pattern */}
-            <svg className="absolute inset-0 w-full h-full opacity-[0.13] text-[#0284C7] fill-current" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="toy-confetti-pat" width="100" height="100" patternUnits="userSpaceOnUse">
-                  <rect x="20" y="20" width="10" height="10" rx="3" transform="rotate(20 25 25)" />
-                  <circle cx="75" cy="30" r="5" fill="#F59E0B" />
-                  <polygon points="85,80 92,92 78,92" fill="#F43F5E" />
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#toy-confetti-pat)" />
-            </svg>
-
             {/* Toy Castle & Rolling Hills at Bottom */}
             <svg
-              className="absolute right-0 bottom-0 w-full max-w-2xl h-64 opacity-[0.18] text-[#0284C7]"
+              className="absolute right-0 bottom-0 w-full max-w-2xl h-64 opacity-[0.15] text-[#0284C7]"
               viewBox="0 0 600 240"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
@@ -201,20 +155,9 @@ export const ThemeScenicBackdrop: React.FC = () => {
         // ⚡ Neo-Tokyo Mecha: Cyberpunk City Spire Grid & HUD Reticle Overlays
         return (
           <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
-            {/* Wireframe Perspective Grid */}
-            <svg className="absolute inset-0 w-full h-full opacity-[0.12] text-[#00F0FF] stroke-current" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="mecha-grid-pat" width="50" height="50" patternUnits="userSpaceOnUse">
-                  <rect x="0" y="0" width="50" height="50" strokeWidth="0.8" fill="none" />
-                  <path d="M0,0 L8,0 L0,8 Z" fill="currentColor" stroke="none" />
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#mecha-grid-pat)" />
-            </svg>
-
             {/* Futuristic Mecha Skyline & Target Brackets at Bottom */}
             <svg
-              className="absolute right-0 bottom-0 w-full max-w-4xl h-80 opacity-[0.18] text-[#00F0FF]"
+              className="absolute right-0 bottom-0 w-full max-w-4xl h-80 opacity-[0.16] text-[var(--cn-primary)]"
               viewBox="0 0 900 300"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
@@ -240,19 +183,9 @@ export const ThemeScenicBackdrop: React.FC = () => {
         // 🍃 Studio Ghibli Nature: Majestic Ancient Camphor Tree, Cottage Roof & Dandelion Florets
         return (
           <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
-            {/* Whimsical Botanical Leaf Texture */}
-            <svg className="absolute inset-0 w-full h-full opacity-[0.13] text-[#3B7A57] stroke-current fill-none" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="ghibli-leaf-pat" width="110" height="110" patternUnits="userSpaceOnUse">
-                  <path d="M20,60 C20,35 45,25 65,25 C65,45 45,60 20,60 Z M65,25 L35,48" strokeWidth="1.5" />
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#ghibli-leaf-pat)" />
-            </svg>
-
             {/* Giant Camphor Tree & Cottage Silhouette at Bottom */}
             <svg
-              className="absolute right-0 bottom-0 w-full max-w-3xl h-80 opacity-[0.18] text-[#3B7A57]"
+              className="absolute right-0 bottom-0 w-full max-w-3xl h-80 opacity-[0.16] text-[#3B7A57]"
               viewBox="0 0 800 320"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
@@ -280,7 +213,7 @@ export const ThemeScenicBackdrop: React.FC = () => {
         // 🖤 OLED Midnight: Deep Space Orbit & Starfield
         return (
           <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
-            <svg className="absolute inset-0 w-full h-full opacity-[0.16] text-white" xmlns="http://www.w3.org/2000/svg">
+            <svg className="absolute inset-0 w-full h-full opacity-[0.16] text-[var(--cn-text-primary)]" xmlns="http://www.w3.org/2000/svg">
               <circle cx="15%" cy="20%" r="1" fill="currentColor" />
               <circle cx="45%" cy="12%" r="1.5" fill="currentColor" />
               <circle cx="75%" cy="30%" r="1" fill="currentColor" />
@@ -297,7 +230,7 @@ export const ThemeScenicBackdrop: React.FC = () => {
         // ☀️ Clean Editorial: Swiss Architectural Grid & Registration Marks
         return (
           <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
-            <svg className="absolute inset-0 w-full h-full opacity-[0.10] text-[var(--cn-text-muted)] stroke-current" xmlns="http://www.w3.org/2000/svg">
+            <svg className="absolute inset-0 w-full h-full opacity-[0.06] text-[var(--cn-text-muted)] stroke-current" xmlns="http://www.w3.org/2000/svg">
               <defs>
                 <pattern id="editorial-grid" width="40" height="40" patternUnits="userSpaceOnUse">
                   <path d="M 40 0 L 0 0 0 40" fill="none" strokeWidth="0.8" />
@@ -306,32 +239,17 @@ export const ThemeScenicBackdrop: React.FC = () => {
               </defs>
               <rect width="100%" height="100%" fill="url(#editorial-grid)" />
             </svg>
-            {/* Top-Right Bauhaus Registration Mark */}
-            <div className="absolute right-8 top-8 opacity-[0.12] text-xs font-mono tracking-widest text-[var(--cn-text-primary)]">
-              FIG.01 // GRID-SPEC
-            </div>
           </div>
         );
 
       case 'monolith_circuits':
       default:
-        // 🌿 Obsidian Moss: Precision Monolithic Architectural Conduits & Dot Grid
+        // 🌿 Obsidian Moss: Precision Monolithic Architectural Conduits
         return (
           <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
-            {/* Telegram/Kakao-grade Visible Circuit & Dot Wallpaper Pattern */}
-            <svg className="absolute inset-0 w-full h-full opacity-[0.12] text-[#57C564]" xmlns="http://www.w3.org/2000/svg">
-              <defs>
-                <pattern id="obsidian-dots" width="32" height="32" patternUnits="userSpaceOnUse">
-                  <circle cx="16" cy="16" r="1.5" fill="currentColor" />
-                  <path d="M16,0 L16,8 M16,24 L16,32 M0,16 L8,16 M24,16 L32,16" stroke="currentColor" strokeWidth="0.8" opacity="0.6" fill="none" />
-                </pattern>
-              </defs>
-              <rect width="100%" height="100%" fill="url(#obsidian-dots)" />
-            </svg>
-
             {/* Monolithic Circuit Blueprint Traces at Bottom-Right */}
             <svg
-              className="absolute right-0 bottom-0 w-full max-w-2xl h-64 opacity-[0.15] text-[#57C564]"
+              className="absolute right-0 bottom-0 w-full max-w-2xl h-64 opacity-[0.14] text-[var(--cn-primary)]"
               viewBox="0 0 600 240"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
@@ -343,7 +261,6 @@ export const ThemeScenicBackdrop: React.FC = () => {
               <circle cx="200" cy="140" r="4" fill="currentColor" />
               <circle cx="400" cy="90" r="4" fill="currentColor" />
               <rect x="420" y="110" width="140" height="90" rx="6" stroke="currentColor" strokeWidth="1.5" fill="currentColor" fillOpacity="0.04" />
-              <text x="435" y="135" fill="currentColor" fontSize="10" fontFamily="monospace" letterSpacing="1">VAULT::ACTIVE</text>
             </svg>
           </div>
         );
@@ -351,7 +268,10 @@ export const ThemeScenicBackdrop: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none transition-opacity duration-300 ease-out">
+    <div
+      className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none transition-opacity duration-300 ease-out"
+      aria-hidden="true"
+    >
       {/* 1. Underlying Scenic Art Layer */}
       {renderScenicIllustration()}
 

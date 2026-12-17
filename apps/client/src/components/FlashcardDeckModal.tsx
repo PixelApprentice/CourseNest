@@ -156,7 +156,7 @@ export function FlashcardDeckModal({
                 className={clsx(
                   'px-2.5 py-1 rounded-md transition-colors',
                   filterScope === 'lesson'
-                    ? 'bg-[var(--cn-primary)] text-white font-bold'
+                    ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-bold'
                     : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text-primary)]'
                 )}
               >
@@ -168,7 +168,7 @@ export function FlashcardDeckModal({
                 className={clsx(
                   'px-2.5 py-1 rounded-md transition-colors',
                   filterScope === 'course'
-                    ? 'bg-[var(--cn-primary)] text-white font-bold'
+                    ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-bold'
                     : 'text-[var(--cn-text-muted)] hover:text-[var(--cn-text-primary)]'
                 )}
               >
@@ -204,7 +204,7 @@ export function FlashcardDeckModal({
               <button
                 type="button"
                 onClick={() => setIsCreating(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--cn-primary)] text-white font-bold text-xs shadow-sm hover:opacity-95 transition-transform active:scale-95"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-bold text-xs shadow-sm hover:opacity-95 transition-transform active:scale-95"
               >
                 <IconPlus size={14} />
                 <span>Create First Card</span>
@@ -258,7 +258,7 @@ export function FlashcardDeckModal({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-xl bg-[var(--cn-primary)] text-white text-xs font-bold shadow-xs hover:opacity-95"
+                  className="px-4 py-1.5 rounded-xl bg-[var(--cn-primary)] text-[var(--cn-primary-text)] text-xs font-bold shadow-xs hover:opacity-95"
                 >
                   Save Card
                 </button>
@@ -398,7 +398,7 @@ export function FlashcardDeckModal({
                   <button
                     type="button"
                     onClick={() => setIsFlipped(true)}
-                    className="px-4 py-1.5 rounded-xl bg-[var(--cn-primary)] text-white font-bold text-xs shadow-xs hover:opacity-95 active:scale-95 transition-transform"
+                    className="px-4 py-1.5 rounded-xl bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-bold text-xs shadow-xs hover:opacity-95 active:scale-95 transition-transform"
                   >
                     Flip Card (Space)
                   </button>

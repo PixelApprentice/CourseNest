@@ -90,257 +90,6 @@ body {
 }
 
 /* =============================================================================
-   10. TAILORED DARK CONTRAST COLOR SCHEMES FOR ALL THEMES
-   High-contrast, eye-friendly, deeply atmospheric palettes when dark mode is enabled.
-   ============================================================================= */
-
-/* ── Manga Screentone (Dark Contrast) ── */
-html.dark[data-theme="manga"],
-[data-theme="manga"].dark,
-[data-theme="manga"] .dark {
-  --cn-bg: #0C0D10;
-  --cn-surface: #13151A;
-  --cn-surface-subtle: #1A1D24;
-  --cn-surface-hover: #222630;
-  --cn-surface-active: #2C313E;
-
-  --cn-text-primary: #F8FAFC;
-  --cn-text-secondary: #CBD5E1;
-  --cn-text-muted: #94A3B8;
-  --cn-border: #262933;
-  --cn-border-subtle: #1A1D24;
-  --cn-border-highlight: #3D4354;
-
-  --cn-brand: #F43F5E;
-  --cn-primary: #F43F5E;
-  --cn-primary-hover: #FB7185;
-  --cn-primary-tint: rgba(244, 63, 94, 0.16);
-  --cn-primary-text: #FFFFFF;
-
-  --cn-accent: #FB923C;
-  --cn-accent-tint: rgba(251, 146, 60, 0.16);
-
-  --cn-success: #34D399;
-  --cn-success-tint: rgba(52, 211, 153, 0.16);
-  --cn-warning: #FBBF24;
-  --cn-warning-tint: rgba(251, 191, 36, 0.16);
-  --cn-danger: #F87171;
-  --cn-danger-tint: rgba(248, 113, 113, 0.16);
-  --cn-info: #38BDF8;
-  --cn-info-tint: rgba(56, 189, 248, 0.16);
-
-  --theme-glow: rgba(244, 63, 94, 0.22);
-  --moss-glow: rgba(244, 63, 94, 0.22);
-  --moss-glow-soft: rgba(244, 63, 94, 0.08);
-  --ember-glow: rgba(251, 146, 60, 0.2);
-}
-
-/* ── Halal Serenity (Dark Contrast - Emerald Night & Warm Gold) ── */
-html.dark[data-theme="halal"],
-[data-theme="halal"].dark,
-[data-theme="halal"] .dark {
-  --cn-bg: #0A1410;
-  --cn-surface: #11201A;
-  --cn-surface-subtle: #182A22;
-  --cn-surface-hover: #1F362C;
-  --cn-surface-active: #274337;
-
-  --cn-text-primary: #F0FDF4;
-  --cn-text-secondary: #BBF7D0;
-  --cn-text-muted: #6EE7B7;
-  --cn-border: #1C362B;
-  --cn-border-subtle: #142820;
-  --cn-border-highlight: #2D5645;
-
-  --cn-brand: #10B981;
-  --cn-primary: #10B981;
-  --cn-primary-hover: #34D399;
-  --cn-primary-tint: rgba(16, 185, 129, 0.18);
-  --cn-primary-text: #052E16;
-
-  --cn-accent: #F59E0B;
-  --cn-accent-tint: rgba(245, 158, 11, 0.18);
-
-  --cn-success: #10B981;
-  --cn-success-tint: rgba(16, 185, 129, 0.18);
-  --cn-warning: #F59E0B;
-  --cn-warning-tint: rgba(245, 158, 11, 0.18);
-  --cn-danger: #EF4444;
-  --cn-danger-tint: rgba(239, 68, 68, 0.18);
-  --cn-info: #06B6D4;
-  --cn-info-tint: rgba(6, 182, 212, 0.18);
-
-  --theme-glow: rgba(16, 185, 129, 0.26);
-  --moss-glow: rgba(16, 185, 129, 0.26);
-  --moss-glow-soft: rgba(16, 185, 129, 0.09);
-  --ember-glow: rgba(245, 158, 11, 0.22);
-}
-
-/* ── Studio Ghibli Nature (Dark Contrast - Pine Forest Moonlight) ── */
-html.dark[data-theme="ghibli"],
-[data-theme="ghibli"].dark,
-[data-theme="ghibli"] .dark {
-  --cn-bg: #0C1510;
-  --cn-surface: #132019;
-  --cn-surface-subtle: #1A2B22;
-  --cn-surface-hover: #22372C;
-  --cn-surface-active: #2C4537;
-
-  --cn-text-primary: #F5F7F5;
-  --cn-text-secondary: #C8D6CF;
-  --cn-text-muted: #8AA396;
-  --cn-border: #22382D;
-  --cn-border-subtle: #182820;
-  --cn-border-highlight: #335443;
-
-  --cn-brand: #4ADE80;
-  --cn-primary: #4ADE80;
-  --cn-primary-hover: #86EFAC;
-  --cn-primary-tint: rgba(74, 222, 128, 0.16);
-  --cn-primary-text: #052E16;
-
-  --cn-accent: #FB923C;
-  --cn-accent-tint: rgba(251, 146, 60, 0.18);
-
-  --cn-success: #4ADE80;
-  --cn-success-tint: rgba(74, 222, 128, 0.16);
-  --cn-warning: #FBBF24;
-  --cn-warning-tint: rgba(251, 191, 36, 0.16);
-  --cn-danger: #F87171;
-  --cn-danger-tint: rgba(248, 113, 113, 0.16);
-  --cn-info: #4ADE80;
-  --cn-info-tint: rgba(74, 222, 128, 0.16);
-
-  --theme-glow: rgba(74, 222, 128, 0.25);
-  --moss-glow: rgba(74, 222, 128, 0.25);
-  --moss-glow-soft: rgba(74, 222, 128, 0.08);
-  --ember-glow: rgba(251, 146, 60, 0.2);
-}
-
-/* ── Sakura Bloom (Dark Contrast - Midnight Plum & Sakura Glow) ── */
-html.dark[data-theme="sakura"],
-[data-theme="sakura"].dark,
-[data-theme="sakura"] .dark {
-  --cn-bg: #140A18;
-  --cn-surface: #1E1124;
-  --cn-surface-subtle: #291831;
-  --cn-surface-hover: #351F40;
-  --cn-surface-active: #422750;
-
-  --cn-text-primary: #FDF4FF;
-  --cn-text-secondary: #F0ABFC;
-  --cn-text-muted: #C084FC;
-  --cn-border: #3D224B;
-  --cn-border-subtle: #2B1736;
-  --cn-border-highlight: #5A2E70;
-
-  --cn-brand: #F472B6;
-  --cn-primary: #F472B6;
-  --cn-primary-hover: #F9A8D4;
-  --cn-primary-tint: rgba(244, 114, 182, 0.18);
-  --cn-primary-text: #2A082E;
-
-  --cn-accent: #C084FC;
-  --cn-accent-tint: rgba(192, 132, 252, 0.18);
-
-  --cn-success: #34D399;
-  --cn-success-tint: rgba(52, 211, 153, 0.18);
-  --cn-warning: #FBBF24;
-  --cn-warning-tint: rgba(251, 191, 36, 0.18);
-  --cn-danger: #FB7185;
-  --cn-danger-tint: rgba(251, 113, 133, 0.18);
-  --cn-info: #C084FC;
-  --cn-info-tint: rgba(192, 132, 252, 0.18);
-
-  --theme-glow: rgba(244, 114, 182, 0.28);
-  --moss-glow: rgba(244, 114, 182, 0.28);
-  --moss-glow-soft: rgba(244, 114, 182, 0.09);
-  --ember-glow: rgba(192, 132, 252, 0.22);
-}
-
-/* ── Toybox Bubbly (Dark Contrast - Midnight Playful Cobalt) ── */
-html.dark[data-theme="toybox"],
-[data-theme="toybox"].dark,
-[data-theme="toybox"] .dark {
-  --cn-bg: #0B132B;
-  --cn-surface: #131E3D;
-  --cn-surface-subtle: #1A284F;
-  --cn-surface-hover: #223463;
-  --cn-surface-active: #2C4178;
-
-  --cn-text-primary: #F8FAFC;
-  --cn-text-secondary: #BAE6FD;
-  --cn-text-muted: #7DD3FC;
-  --cn-border: #223463;
-  --cn-border-subtle: #172447;
-  --cn-border-highlight: #334E94;
-
-  --cn-brand: #38BDF8;
-  --cn-primary: #38BDF8;
-  --cn-primary-hover: #7DD3FC;
-  --cn-primary-tint: rgba(56, 189, 248, 0.18);
-  --cn-primary-text: #082F49;
-
-  --cn-accent: #FBBF24;
-  --cn-accent-tint: rgba(251, 191, 36, 0.2);
-
-  --cn-success: #34D399;
-  --cn-success-tint: rgba(52, 211, 153, 0.18);
-  --cn-warning: #FBBF24;
-  --cn-warning-tint: rgba(251, 191, 36, 0.2);
-  --cn-danger: #F87171;
-  --cn-danger-tint: rgba(248, 113, 113, 0.18);
-  --cn-info: #38BDF8;
-  --cn-info-tint: rgba(56, 189, 248, 0.18);
-
-  --theme-glow: rgba(56, 189, 248, 0.28);
-  --moss-glow: rgba(56, 189, 248, 0.28);
-  --moss-glow-soft: rgba(56, 189, 248, 0.09);
-  --ember-glow: rgba(251, 191, 36, 0.22);
-}
-
-/* ── Clean Editorial Paper (Dark Contrast - Neutral Velvet Studio) ── */
-html.dark[data-theme="paper"],
-[data-theme="paper"].dark,
-[data-theme="paper"] .dark {
-  --cn-bg: #0D0F12;
-  --cn-surface: #14171D;
-  --cn-surface-subtle: #1B1F27;
-  --cn-surface-hover: #232832;
-  --cn-surface-active: #2D3340;
-
-  --cn-text-primary: #F8FAFC;
-  --cn-text-secondary: #CBD5E1;
-  --cn-text-muted: #94A3B8;
-  --cn-border: #262B35;
-  --cn-border-subtle: #1A1E26;
-  --cn-border-highlight: #3D4452;
-
-  --cn-brand: #57C564;
-  --cn-primary: #57C564;
-  --cn-primary-hover: #69D475;
-  --cn-primary-tint: rgba(87, 197, 100, 0.15);
-  --cn-primary-text: #0D0F12;
-
-  --cn-accent: #F59E0B;
-  --cn-accent-tint: rgba(245, 158, 11, 0.16);
-
-  --cn-success: #57C564;
-  --cn-success-tint: rgba(87, 197, 100, 0.14);
-  --cn-warning: #F59E0B;
-  --cn-warning-tint: rgba(245, 158, 11, 0.14);
-  --cn-danger: #EF4444;
-  --cn-danger-tint: rgba(239, 68, 68, 0.14);
-  --cn-info: #38BDF8;
-  --cn-info-tint: rgba(56, 189, 248, 0.14);
-
-  --theme-glow: rgba(87, 197, 100, 0.22);
-  --moss-glow: rgba(87, 197, 100, 0.22);
-  --moss-glow-soft: rgba(87, 197, 100, 0.08);
-  --ember-glow: rgba(245, 158, 11, 0.2);
-}
-
-/* =============================================================================
    2. HALAL SERENITY (Islamic Geometric Art & Modesty)
    ============================================================================= */
 [data-theme="halal"] {
@@ -993,6 +742,139 @@ html.dark[data-theme="paper"],
 }
 
 /* =============================================================================
+   11. TAILORED LIGHT CONTRAST COLOR SCHEMES FOR STUDIO DARK THEMES
+   Provides crisp, eye-friendly daylight variants for obsidian, cyberpunk, and oled.
+   ============================================================================= */
+
+html:not(.dark) {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+/* ── Obsidian Moss (Light Contrast - Soft Stone & Sage Moss) ── */
+html:not(.dark)[data-theme="obsidian"] {
+  color-scheme: light;
+  --cn-bg: #F4F7F4;
+  --cn-surface: #FFFFFF;
+  --cn-surface-subtle: #EBF1EC;
+  --cn-surface-hover: #E0EAE2;
+  --cn-surface-active: #D2E0D5;
+
+  --cn-text-primary: #111815;
+  --cn-text-secondary: #33423B;
+  --cn-text-muted: #5A6B62;
+  --cn-border: #D6E2D8;
+  --cn-border-subtle: #E5EDE7;
+  --cn-border-highlight: #8FB397;
+
+  --cn-brand: #2E8B45;
+  --cn-primary: #2E8B45;
+  --cn-primary-hover: #247137;
+  --cn-primary-tint: rgba(46, 139, 69, 0.12);
+  --cn-primary-text: #FFFFFF;
+
+  --cn-accent: #D97706;
+  --cn-accent-tint: rgba(217, 119, 6, 0.12);
+
+  --cn-success: #16A34A;
+  --cn-success-tint: rgba(22, 163, 74, 0.12);
+  --cn-warning: #D97706;
+  --cn-warning-tint: rgba(217, 119, 6, 0.12);
+  --cn-danger: #DC2626;
+  --cn-danger-tint: rgba(220, 38, 38, 0.12);
+  --cn-info: #0284C7;
+  --cn-info-tint: rgba(2, 132, 199, 0.12);
+
+  --theme-glow: rgba(46, 139, 69, 0.18);
+  --moss-glow: rgba(46, 139, 69, 0.18);
+  --moss-glow-soft: rgba(46, 139, 69, 0.06);
+  --ember-glow: rgba(217, 119, 6, 0.16);
+}
+
+/* ── Neo-Tokyo Mecha (Light Contrast - Lab White Mecha HUD) ── */
+html:not(.dark)[data-theme="cyberpunk"] {
+  color-scheme: light;
+  --cn-bg: #F1F5FA;
+  --cn-surface: #FFFFFF;
+  --cn-surface-subtle: #E6EDF7;
+  --cn-surface-hover: #D9E4F2;
+  --cn-surface-active: #CBD9EC;
+
+  --cn-text-primary: #0F172A;
+  --cn-text-secondary: #334155;
+  --cn-text-muted: #64748B;
+  --cn-border: #CBD5E1;
+  --cn-border-subtle: #E2E8F0;
+  --cn-border-highlight: #0284C7;
+
+  --cn-brand: #0284C7;
+  --cn-primary: #0284C7;
+  --cn-primary-hover: #0369A1;
+  --cn-primary-tint: rgba(2, 132, 199, 0.12);
+  --cn-primary-text: #FFFFFF;
+
+  --cn-accent: #DB2777;
+  --cn-accent-tint: rgba(219, 39, 119, 0.12);
+
+  --cn-success: #0284C7;
+  --cn-success-tint: rgba(2, 132, 199, 0.12);
+  --cn-warning: #D97706;
+  --cn-warning-tint: rgba(217, 119, 6, 0.12);
+  --cn-danger: #E11D48;
+  --cn-danger-tint: rgba(225, 29, 72, 0.12);
+  --cn-info: #0284C7;
+  --cn-info-tint: rgba(2, 132, 199, 0.12);
+
+  --theme-glow: rgba(2, 132, 199, 0.2);
+  --moss-glow: rgba(2, 132, 199, 0.2);
+  --moss-glow-soft: rgba(2, 132, 199, 0.08);
+  --ember-glow: rgba(219, 39, 119, 0.16);
+}
+
+/* ── OLED Midnight (Light Contrast - Crisp High-Contrast Paper) ── */
+html:not(.dark)[data-theme="oled"] {
+  color-scheme: light;
+  --cn-bg: #FFFFFF;
+  --cn-surface: #F7F8FA;
+  --cn-surface-subtle: #EFEFF2;
+  --cn-surface-hover: #E4E4E7;
+  --cn-surface-active: #D4D4D8;
+
+  --cn-text-primary: #09090B;
+  --cn-text-secondary: #27272A;
+  --cn-text-muted: #52525B;
+  --cn-border: #D4D4D8;
+  --cn-border-subtle: #E4E4E7;
+  --cn-border-highlight: #71717A;
+
+  --cn-brand: #059669;
+  --cn-primary: #059669;
+  --cn-primary-hover: #047857;
+  --cn-primary-tint: rgba(5, 150, 105, 0.12);
+  --cn-primary-text: #FFFFFF;
+
+  --cn-accent: #2563EB;
+  --cn-accent-tint: rgba(37, 99, 235, 0.12);
+
+  --cn-success: #059669;
+  --cn-success-tint: rgba(5, 150, 105, 0.12);
+  --cn-warning: #D97706;
+  --cn-warning-tint: rgba(217, 119, 6, 0.12);
+  --cn-danger: #DC2626;
+  --cn-danger-tint: rgba(220, 38, 38, 0.12);
+  --cn-info: #2563EB;
+  --cn-info-tint: rgba(37, 99, 235, 0.12);
+
+  --theme-glow: rgba(5, 150, 105, 0.18);
+  --moss-glow: rgba(5, 150, 105, 0.18);
+  --moss-glow-soft: rgba(5, 150, 105, 0.06);
+  --ember-glow: rgba(37, 99, 235, 0.16);
+}
+
+/* =============================================================================
    BASE BODY & TYPOGRAPHY APPLICATION
    ============================================================================= */
 body {
@@ -1056,9 +938,11 @@ button, [role="button"] {
 }
 
 /* Screentone Comic Line for Manga */
+[data-theme="manga"] .course-card,
 [data-theme="manga"] .card-tactile {
+  border-color: var(--cn-text-primary);
   border-width: 2px;
-  box-shadow: 4px 4px 0px #09090B;
+  box-shadow: 4px 4px 0 var(--cn-text-primary);
 }
 
 /* Custom Tactical Scrollbars */
@@ -1356,16 +1240,16 @@ button, [role="button"] {
 
 /* 6. Manga Screentone: Bold Comic Ink Outline & Solid Shadows */
 [data-theme="manga"] .cn-btn-tactile {
-  border: 2px solid #18181B !important;
-  box-shadow: 2px 2px 0px #18181B;
+  border: 2px solid var(--cn-text-primary) !important;
+  box-shadow: 2px 2px 0px var(--cn-text-primary);
 }
 [data-theme="manga"] .cn-btn-tactile:not(:disabled):hover {
   transform: translate(-2px, -2px);
-  box-shadow: 4px 4px 0px #18181B;
+  box-shadow: 4px 4px 0px var(--cn-text-primary);
 }
 [data-theme="manga"] .cn-btn-tactile:not(:disabled):active {
   transform: translate(2px, 2px);
-  box-shadow: 0px 0px 0px #18181B;
+  box-shadow: 0px 0px 0px var(--cn-text-primary);
 }
 [data-theme="manga"] .cn-card-interactive:hover {
   transform: translate(-3px, -3px);

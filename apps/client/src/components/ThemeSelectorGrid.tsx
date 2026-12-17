@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { useTheme, type ThemeId, type ThemeCategory, type ThemeDefinition } from '../lib/themeManager';
+import {
+  useTheme,
+  getThemePalette,
+  type ThemeId,
+  type ThemeCategory,
+  type ThemeDefinition,
+} from '../lib/themeManager';
 import { 
   IconCheck, 
   IconMoonStars, 
@@ -31,7 +37,7 @@ const CATEGORY_TABS: { id: ThemeCategory; label: string }[] = [
 ];
 
 export function ThemeSelectorGrid({ onThemeSelected, compact = false }: ThemeSelectorGridProps) {
-  const { themeId: activeThemeId, setTheme, availableThemes } = useTheme();
+  const { themeId: activeThemeId, colorMode, setTheme, setColorMode, availableThemes } = useTheme();
   const [selectedCategory, setSelectedCategory] = useState<ThemeCategory>('all');
 
   const filteredThemes = availableThemes.filter((t) => {
@@ -70,31 +76,71 @@ export function ThemeSelectorGrid({ onThemeSelected, compact = false }: ThemeSel
 
   return (
     <div className="space-y-6">
-      {/* Category Filter Pills */}
-      {!compact && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none border-b border-[var(--cn-border)]">
-          {CATEGORY_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              data-category-id={tab.id}
-              onClick={() => setSelectedCategory(tab.id)}
-              className={clsx(
-                'px-3 py-1.5 rounded-lg text-xs font-mono font-medium whitespace-nowrap transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-95',
-                selectedCategory === tab.id
-                  ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-semibold shadow-xs'
-                  : 'bg-[var(--cn-surface-subtle)] text-[var(--cn-text-secondary)] hover:bg-[var(--cn-surface-hover)] hover:text-[var(--cn-text-primary)] border border-transparent'
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
+      {/* Polarity Switch + Category Filter Pills */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--cn-border)]">
+        {!compact ? (
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+            {CATEGORY_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                data-category-id={tab.id}
+                onClick={() => setSelectedCategory(tab.id)}
+                className={clsx(
+                  'px-3 py-1.5 rounded-lg text-xs font-mono font-medium whitespace-nowrap transition-[background-color,color,box-shadow,transform] duration-150 ease-out active:scale-95',
+                  selectedCategory === tab.id
+                    ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-semibold shadow-xs'
+                    : 'bg-[var(--cn-surface-subtle)] text-[var(--cn-text-secondary)] hover:bg-[var(--cn-surface-hover)] hover:text-[var(--cn-text-primary)] border border-transparent'
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div />
+        )}
+
+        <div
+          role="group"
+          aria-label="Theme color mode"
+          className="inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--cn-surface-subtle)] border border-[var(--cn-border)] shrink-0"
+        >
+          <button
+            type="button"
+            data-color-mode="light"
+            onClick={() => setColorMode('light')}
+            className={clsx(
+              'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium transition-colors',
+              colorMode === 'light'
+                ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] shadow-xs font-semibold'
+                : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)]'
+            )}
+          >
+            <IconSun size={13} />
+            <span>Light</span>
+          </button>
+          <button
+            type="button"
+            data-color-mode="dark"
+            onClick={() => setColorMode('dark')}
+            className={clsx(
+              'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium transition-colors',
+              colorMode === 'dark'
+                ? 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] shadow-xs font-semibold'
+                : 'text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)]'
+            )}
+          >
+            <IconMoon size={13} />
+            <span>Dark</span>
+          </button>
         </div>
-      )}
+      </div>
 
       {/* Theme Cards Grid */}
       <div className={clsx('grid gap-4', compact ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3')}>
         {filteredThemes.map((theme) => {
           const isActive = activeThemeId === theme.id;
+          const previewPalette = getThemePalette(theme, colorMode);
 
           return (
             <div
@@ -125,8 +171,8 @@ export function ThemeSelectorGrid({ onThemeSelected, compact = false }: ThemeSel
                     <div
                       className="p-2 rounded-xl flex items-center justify-center shrink-0 border"
                       style={{
-                        backgroundColor: theme.palette.bg,
-                        borderColor: theme.palette.border,
+                        backgroundColor: previewPalette.bg,
+                        borderColor: previewPalette.border,
                       }}
                     >
                       {getThemeIcon(theme)}
@@ -161,24 +207,24 @@ export function ThemeSelectorGrid({ onThemeSelected, compact = false }: ThemeSel
                 <div
                   className="p-2.5 rounded-xl border flex items-center justify-between gap-2 shadow-inner"
                   style={{
-                    backgroundColor: theme.palette.bg,
-                    borderColor: theme.palette.border,
+                    backgroundColor: previewPalette.bg,
+                    borderColor: previewPalette.border,
                   }}
                 >
                   <div className="flex items-center gap-1.5">
                     <span
                       className="w-4 h-4 rounded-full border border-black/10 shadow-xs"
-                      style={{ backgroundColor: theme.palette.primary }}
+                      style={{ backgroundColor: previewPalette.primary }}
                       title="Primary brand"
                     />
                     <span
                       className="w-4 h-4 rounded-full border border-black/10 shadow-xs"
-                      style={{ backgroundColor: theme.palette.accent }}
+                      style={{ backgroundColor: previewPalette.accent }}
                       title="Accent"
                     />
                     <span
                       className="w-4 h-4 rounded-full border border-black/10 shadow-xs"
-                      style={{ backgroundColor: theme.palette.surface }}
+                      style={{ backgroundColor: previewPalette.surface }}
                       title="Surface"
                     />
                   </div>
@@ -186,9 +232,9 @@ export function ThemeSelectorGrid({ onThemeSelected, compact = false }: ThemeSel
                   <span
                     className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md"
                     style={{
-                      color: theme.palette.text,
-                      backgroundColor: theme.palette.surface,
-                      borderColor: theme.palette.border,
+                      color: previewPalette.text,
+                      backgroundColor: previewPalette.surface,
+                      borderColor: previewPalette.border,
                     }}
                   >
                     {theme.fonts.display}

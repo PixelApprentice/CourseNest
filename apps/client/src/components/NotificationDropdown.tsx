@@ -20,17 +20,17 @@ const PRIORITY_ICON: Record<NotificationPriority, any> = {
 };
 
 const PRIORITY_ICON_COLOR: Record<NotificationPriority, string> = {
-  urgent: 'text-red-500',
+  urgent: 'text-[var(--cn-danger)]',
   high: 'text-[var(--cn-accent)]',
   normal: 'text-[var(--cn-primary)]',
-  low: 'text-sky-400',
+  low: 'text-[var(--cn-text-secondary)]',
 };
 
 const PRIORITY_BG: Record<NotificationPriority, string> = {
-  urgent: 'bg-red-500/10 border-red-500/20',
+  urgent: 'bg-[var(--cn-danger-tint)] border-[var(--cn-danger)]/20',
   high: 'bg-[var(--cn-accent-tint)] border-[var(--cn-accent)]/20',
   normal: '',
-  low: 'bg-sky-500/5 border-sky-500/15',
+  low: 'bg-[var(--cn-surface-subtle)]/50 border-[var(--cn-border)]',
 };
 
 function formatTimestamp(iso: string): string {
@@ -58,11 +58,18 @@ export function NotificationDropdown({ compact = false }: { compact?: boolean })
         setIsOpen(false);
       }
     }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    }
     if (isOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen]);
 
@@ -70,21 +77,24 @@ export function NotificationDropdown({ compact = false }: { compact?: boolean })
     <div className="relative inline-block text-left" ref={dropdownRef}>
       {/* Bell Trigger Button */}
       <button
+        type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className={
           compact
-            ? 'p-1 rounded-sm text-[var(--cn-text-muted)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)] transition-colors relative'
-            : 'relative p-2 rounded-lg text-[var(--cn-text-secondary)] hover:bg-[var(--cn-surface-subtle)] hover:text-[var(--cn-text-primary)] border border-transparent hover:border-[var(--cn-border)] transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-95'
+            ? 'w-8 h-8 flex items-center justify-center rounded-md text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] hover:bg-[var(--cn-surface-hover)] transition-colors relative cursor-pointer'
+            : 'relative p-2 rounded-lg text-[var(--cn-text-secondary)] hover:bg-[var(--cn-surface-subtle)] hover:text-[var(--cn-text-primary)] border border-transparent hover:border-[var(--cn-border)] transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-95 cursor-pointer'
         }
         title="Notifications"
         aria-label="View notifications"
+        aria-expanded={isOpen}
+        aria-haspopup="true"
       >
-        <IconBell size={compact ? 13 : 16} />
+        <IconBell size={compact ? 15 : 16} />
         {unreadCount > 0 && (
           compact ? (
-            <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-[var(--cn-primary)]" />
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[var(--cn-primary)] ring-2 ring-[var(--cn-surface)]" />
           ) : (
-            <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--cn-primary)] text-[10px] font-bold text-[var(--cn-primary-text)] shadow-xs">
+            <span className="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--cn-primary)] text-[11px] font-bold text-[var(--cn-primary-text)] shadow-xs">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )
@@ -93,15 +103,19 @@ export function NotificationDropdown({ compact = false }: { compact?: boolean })
 
       {/* Flyout Panel */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150 ease-out origin-top-right">
+        <div
+          role="region"
+          aria-label="Notifications panel"
+          className="fixed sm:absolute right-3 sm:right-0 top-12 sm:top-full sm:mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 rounded-xl border border-[var(--cn-border-highlight)] bg-[var(--cn-surface-elevated)] shadow-2xl z-[60] overflow-hidden animate-in fade-in zoom-in-95 duration-150 ease-out origin-top-right"
+        >
           {/* Header */}
-          <div className="px-4 py-3 border-b border-[var(--cn-border)] flex items-center justify-between bg-[var(--cn-surface-subtle)]/50">
+          <div className="px-4 py-3 border-b border-[var(--cn-border)] flex items-center justify-between bg-[var(--cn-surface-subtle)]/70">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold font-mono tracking-wider uppercase text-[var(--cn-text-primary)]">
                 Notifications
               </span>
               {unreadCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/30">
+                <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/30">
                   {unreadCount} unread
                 </span>
               )}
@@ -110,8 +124,9 @@ export function NotificationDropdown({ compact = false }: { compact?: boolean })
             <div className="flex items-center gap-2">
               {unreadCount > 0 && (
                 <button
+                  type="button"
                   onClick={() => markAllAsRead()}
-                  className="text-[11px] font-mono text-[var(--cn-text-muted)] hover:text-[var(--cn-primary)] transition-colors flex items-center gap-1"
+                  className="text-[11px] font-mono text-[var(--cn-text-secondary)] hover:text-[var(--cn-primary)] transition-colors flex items-center gap-1 cursor-pointer"
                   title="Mark all as read"
                 >
                   <IconCheck size={12} />
@@ -120,11 +135,13 @@ export function NotificationDropdown({ compact = false }: { compact?: boolean })
               )}
               {notifications.length > 0 && (
                 <button
+                  type="button"
                   onClick={() => clearNotifications()}
-                  className="p-1 rounded text-[var(--cn-text-muted)] hover:text-red-500 hover:bg-[var(--cn-surface-subtle)] transition-colors"
-                  title="Clear all"
+                  className="p-1.5 rounded text-[var(--cn-text-secondary)] hover:text-[var(--cn-danger)] hover:bg-[var(--cn-surface-subtle)] transition-colors cursor-pointer"
+                  title="Clear all notifications"
+                  aria-label="Clear all notifications"
                 >
-                  <IconTrash size={12} />
+                  <IconTrash size={13} />
                 </button>
               )}
             </div>
@@ -134,8 +151,8 @@ export function NotificationDropdown({ compact = false }: { compact?: boolean })
           <div className="max-h-96 overflow-y-auto divide-y divide-[var(--cn-border)]/50">
             {notifications.length === 0 ? (
               <div className="p-8 text-center space-y-2">
-                <IconCircleCheck size={24} className="mx-auto text-[var(--cn-text-muted)] opacity-60" />
-                <p className="text-xs font-mono text-[var(--cn-text-muted)]">No notifications at this time</p>
+                <IconCircleCheck size={24} className="mx-auto text-[var(--cn-text-muted)]" />
+                <p className="text-xs font-mono text-[var(--cn-text-secondary)]">No notifications at this time</p>
               </div>
             ) : (
               notifications.map((n: AppNotification) => {
@@ -148,7 +165,7 @@ export function NotificationDropdown({ compact = false }: { compact?: boolean })
                     key={n.id}
                     className={clsx(
                       'group relative flex items-start gap-3 p-3.5 transition-colors',
-                      !n.is_read ? 'bg-[var(--cn-surface-subtle)]/70' : 'hover:bg-[var(--cn-surface-subtle)]/30 opacity-75',
+                      !n.is_read ? 'bg-[var(--cn-surface-subtle)]/70' : 'hover:bg-[var(--cn-surface-subtle)]/30 opacity-85',
                       bgTint,
                     )}
                   >
@@ -161,7 +178,7 @@ export function NotificationDropdown({ compact = false }: { compact?: boolean })
                         <p className={clsx('text-xs leading-snug text-[var(--cn-text-primary)]', !n.is_read ? 'font-bold' : 'font-medium')}>
                           {n.title}
                         </p>
-                        <span className="text-[10px] font-mono text-[var(--cn-text-muted)] shrink-0">
+                        <span className="text-[11px] font-mono text-[var(--cn-text-muted)] shrink-0">
                           {formatTimestamp(n.created_at)}
                         </span>
                       </div>
@@ -171,7 +188,7 @@ export function NotificationDropdown({ compact = false }: { compact?: boolean })
                       </p>
 
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-[9px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-text-muted)]">
+                        <span className="text-[11px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-text-secondary)]">
                           {n.category}
                         </span>
 
@@ -192,12 +209,14 @@ export function NotificationDropdown({ compact = false }: { compact?: boolean })
 
                     {!n.is_read && (
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           markAsRead(n.id);
                         }}
-                        className="opacity-0 group-hover:opacity-100 p-1 rounded text-[var(--cn-text-muted)] hover:text-[var(--cn-primary)] hover:bg-[var(--cn-surface)] transition-[color,background-color,opacity,transform] duration-150 ease-out active:scale-90 shrink-0"
+                        className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-1.5 rounded text-[var(--cn-text-secondary)] hover:text-[var(--cn-primary)] hover:bg-[var(--cn-surface)] transition-[color,background-color,opacity,transform] duration-150 ease-out active:scale-90 shrink-0 cursor-pointer"
                         title="Mark as read"
+                        aria-label={`Mark ${n.title} as read`}
                       >
                         <IconCheck size={13} />
                       </button>

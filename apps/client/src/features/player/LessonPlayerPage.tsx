@@ -94,7 +94,10 @@ export function LessonPlayerPage() {
   // In-app Mini Window URL Preview state
   const [activeMiniUrl, setActiveMiniUrl] = useState<{ url: string; title?: string } | null>(null);
 
-  // Embedded Document Reader Modal state
+  // Bookmarks reactivity tick (ensures delete triggers immediate re-render)
+  const [bookmarkVersion, setBookmarkVersion] = useState(0);
+
+  // Embedded Document Reader Modal & PPTX Slide Deck Modal (mutually exclusive workbench panes)
   const [activeDocViewer, setActiveDocViewer] = useState<{
     filename: string;
     fileSizeBytes?: number;
@@ -103,12 +106,32 @@ export function LessonPlayerPage() {
     fileUrl?: string;
   } | null>(null);
 
-  // PowerPoint Presentation Reader Modal state
   const [activePptxViewer, setActivePptxViewer] = useState<{
     filename: string;
     fileSizeBytes?: number;
     fileUrl?: string;
   } | null>(null);
+
+  const openDocViewer = (doc: {
+    filename: string;
+    fileSizeBytes?: number;
+    description?: string;
+    snippet?: string;
+    fileUrl?: string;
+  }) => {
+    setActivePptxViewer(null);
+    setActiveSlideNumber(undefined);
+    setActiveDocViewer(doc);
+  };
+
+  const openPptxViewer = (pptx: {
+    filename: string;
+    fileSizeBytes?: number;
+    fileUrl?: string;
+  }) => {
+    setActiveDocViewer(null);
+    setActivePptxViewer(pptx);
+  };
 
   // Split-Screen Layout Workbench mode: 'docked' (side-by-side with video/notes) or 'modal' (full-screen)
   const [workbenchMode, setWorkbenchMode] = useState<'docked' | 'modal'>('docked');
@@ -194,6 +217,9 @@ export function LessonPlayerPage() {
     lastUiUpdateRef.current = 0;
 
     // Restore video time from local vault and SQLite backend
+    let isCancelled = false;
+    setResolvedMediaUrls({});
+
     const savedTime = getSavedPlaybackTime(lId, cId);
     if (savedTime > 0) {
       setCurrentTime(savedTime);
@@ -205,10 +231,6 @@ export function LessonPlayerPage() {
         if (currentTimeRef.current === 0) currentTimeRef.current = rec.lastPositionSeconds;
       }
     }).catch?.(() => {});
-
-    // Reset resolved URLs for new lesson to prevent unbounded RAM accumulation
-    let isCancelled = false;
-    setResolvedMediaUrls({});
 
     // Resolve offline binary assets and subtitles from physical external disk or IndexedDB media vault
     const extMount = courseData?.externalMountPath;
@@ -281,18 +303,39 @@ export function LessonPlayerPage() {
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {
+      const target = e.target as HTMLElement | null;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName || '') || target?.isContentEditable) {
         return;
       }
 
-      if (e.key === 'Escape' && activeDocViewer) {
-        setActiveDocViewer(null);
+      if (e.key === 'Escape') {
+        if (showFlashcardsModal) {
+          setShowFlashcardsModal(false);
+          return;
+        }
+        if (activeMiniUrl) {
+          setActiveMiniUrl(null);
+          return;
+        }
+        if (activeDocViewer) {
+          setActiveDocViewer(null);
+          return;
+        }
+        if (activePptxViewer) {
+          setActivePptxViewer(null);
+          setActiveSlideNumber(undefined);
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeDocViewer]);
+  }, [activeDocViewer, activePptxViewer, showFlashcardsModal, activeMiniUrl]);
+
+  const initialPlaybackTime = useMemo(() => {
+    if (!activeLesson || !courseData) return 0;
+    return getSavedPlaybackTime(activeLesson.id, courseData.id);
+  }, [activeLesson?.id, courseData?.id]);
 
   if (!courseData || !activeLesson) {
     return (
@@ -308,6 +351,7 @@ export function LessonPlayerPage() {
   const prevLesson = currentLessonIndex > 0 ? allLessons[currentLessonIndex - 1] : null;
   const nextLesson = currentLessonIndex < allLessons.length - 1 ? allLessons[currentLessonIndex + 1] : null;
   const bookmarks: UserBookmark[] = getLessonBookmarks(activeLesson.id);
+  void bookmarkVersion;
 
   // Toggle Lesson Completion
   const handleToggleCompletion = () => {
@@ -357,6 +401,7 @@ export function LessonPlayerPage() {
     const activeSec = currentTimeRef.current || currentTime;
     addBookmark(activeLesson.id, Math.floor(activeSec), newBookmarkTitle.trim());
     playAudibleChime('bookmark');
+    setBookmarkVersion((v) => v + 1);
 
     setNewBookmarkTitle('');
   };
@@ -541,7 +586,7 @@ export function LessonPlayerPage() {
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Storage status chip */}
           {isExternalDisconnected && (
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-[var(--cn-warning-tint)] text-[var(--cn-warning)] border border-[var(--cn-warning)]/40">
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-[var(--cn-warning-tint)] text-[var(--cn-warning)] border border-[var(--cn-warning)]/40">
               <IconDeviceFloppy size={12} />
               DRIVE UNPLUGGED
             </span>
@@ -549,8 +594,9 @@ export function LessonPlayerPage() {
 
           {/* Completion checkmark */}
           <button
+            type="button"
             onClick={handleToggleCompletion}
-            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-mono font-medium border transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-95 ${
+            className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-mono font-medium border transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-95 cursor-pointer ${
               isCompleted
                 ? 'bg-[var(--cn-success-tint)] text-[var(--cn-success)] border-[var(--cn-success)]/40'
                 : 'border-[var(--cn-border)] text-[var(--cn-text-secondary)] hover:bg-[var(--cn-surface-subtle)]'
@@ -562,9 +608,11 @@ export function LessonPlayerPage() {
 
           {/* Bookmarks Tab Toggle */}
           <button
+            type="button"
             onClick={() => setActiveSidePanel(activeSidePanel === 'bookmarks' ? 'none' : 'bookmarks')}
             title="Lesson Bookmarks"
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-mono transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-95 ${
+            aria-label="Toggle lesson bookmarks"
+            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-mono transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-95 cursor-pointer ${
               activeSidePanel === 'bookmarks'
                 ? 'bg-[var(--cn-accent)]/15 text-[var(--cn-accent)] border-[var(--cn-accent)]/40 font-semibold'
                 : 'border-[var(--cn-border)] text-[var(--cn-text-secondary)] hover:bg-[var(--cn-surface-subtle)]'
@@ -573,7 +621,7 @@ export function LessonPlayerPage() {
             <IconBookmark size={14} />
             <span className="hidden md:inline">Bookmarks</span>
             {bookmarks.length > 0 && (
-              <span className="px-1 rounded bg-[var(--cn-surface-subtle)] text-[10px]">
+              <span className="px-1 rounded bg-[var(--cn-surface-subtle)] text-[11px]">
                 {bookmarks.length}
               </span>
             )}
@@ -632,10 +680,10 @@ export function LessonPlayerPage() {
         </div>
       </header>
 
-      {/* Main Workspace (Player Content + Side Rails) */}
-      <div className="flex-1 flex overflow-hidden relative">
-        {/* Central Lesson Content Column (100% width scrollable viewport - guarantees mouse wheel scrolling anywhere) */}
-        <div className="flex-1 overflow-y-auto w-full scroll-smooth select-text" id="lesson-scroll-viewport">
+      {/* Main Workspace (Player Content + Docked Workbench + Side Rails) */}
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+        {/* Central Lesson Content Column */}
+        <div className="flex-1 overflow-y-auto w-full min-h-0 scroll-smooth select-text" id="lesson-scroll-viewport">
           <div className="max-w-4xl mx-auto p-4 md:p-8 space-y-8">
             <ErrorBoundary fallbackTitle="Unable to display this lesson block">
             {/* If no video block exists, show Audible narration bar at the top */}
@@ -692,7 +740,7 @@ export function LessonPlayerPage() {
                       </Link>
                     </div>
 
-                    <p className="text-[10px] text-[var(--cn-success)] font-mono pt-1">
+                    <p className="text-[11px] text-[var(--cn-success)] font-mono pt-1">
                       ✓ Lesson notes, outlines, and checkpoint quizzes remain fully active and safely preserved.
                     </p>
                   </div>
@@ -739,6 +787,11 @@ export function LessonPlayerPage() {
                 );
               }
 
+              const isAudioMedia = Boolean(
+                block.mimeType?.startsWith('audio/') ||
+                /\.(mp3|wav|m4a|ogg|flac|aac|wma)$/i.test(block.filename || block.src || '')
+              );
+
               return (
                 <div key={block.id} className="space-y-3">
                   <VlcMediaViewer
@@ -748,7 +801,8 @@ export function LessonPlayerPage() {
                     courseId={courseData.id}
                     lessonId={activeLesson.id}
                     subtitles={blockSubs}
-                    initialTime={getSavedPlaybackTime(activeLesson.id, courseData.id)}
+                    isAudio={isAudioMedia}
+                    initialTime={initialPlaybackTime}
                     onEnded={() => {
                       setIsCompleted(true);
                       setLessonProgress(courseData.id, activeLesson.id, { completed: true });
@@ -838,7 +892,7 @@ export function LessonPlayerPage() {
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
                       isPptx 
-                        ? 'bg-orange-500/15 text-orange-400' 
+                        ? 'bg-[var(--cn-accent-tint)] text-[var(--cn-accent)]'
                         : 'bg-[var(--cn-info-tint)] text-[var(--cn-info)]'
                     }`}>
                       {isPptx ? <IconPresentation size={20} /> : <IconFileText size={20} />}
@@ -854,42 +908,40 @@ export function LessonPlayerPage() {
                   <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
                     {isPptx ? (
                       <button
+                        type="button"
                         onClick={async () => {
                           let fileUrl = resolvedMediaUrls[block.id];
                           if (!fileUrl && block.src?.startsWith('vault-media://')) {
                             const match = block.src.match(/^vault-media:\/\/([^/]+)\/(.+)$/);
                             if (match && match[1] && match[2]) {
-                              const vCourseId = match[1];
-                              const relPath = match[2];
-                              const resolved = await getMediaBlobUrl(vCourseId, relPath);
+                              const resolved = await getMediaBlobUrl(match[1], match[2], courseData.externalMountPath);
                               if (resolved) fileUrl = resolved;
                             }
                           }
-                          setActivePptxViewer({
+                          openPptxViewer({
                             filename,
                             fileSizeBytes: size,
                             fileUrl,
                           });
                         }}
-                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-mono font-semibold transition-[background-color,transform] duration-150 ease-out active:scale-95 shadow-xs"
+                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] hover:bg-[var(--cn-primary-hover)] text-xs font-mono font-semibold transition-[background-color,transform] duration-150 ease-out active:scale-95 shadow-xs cursor-pointer"
                       >
                         <IconPresentation size={14} />
                         <span>View Slide Deck</span>
                       </button>
                     ) : (
                       <button
+                        type="button"
                         onClick={async () => {
                           let fileUrl = resolvedMediaUrls[block.id];
                           if (!fileUrl && block.src?.startsWith('vault-media://')) {
                             const match = block.src.match(/^vault-media:\/\/([^/]+)\/(.+)$/);
                             if (match && match[1] && match[2]) {
-                              const vCourseId = match[1];
-                              const relPath = match[2];
-                              const resolved = await getMediaBlobUrl(vCourseId, relPath);
+                              const resolved = await getMediaBlobUrl(match[1], match[2], courseData.externalMountPath);
                               if (resolved) fileUrl = resolved;
                             }
                           }
-                          setActiveDocViewer({
+                          openDocViewer({
                             filename,
                             fileSizeBytes: size,
                             description: 'Course Lecture Handout & Study Material',
@@ -897,7 +949,7 @@ export function LessonPlayerPage() {
                             fileUrl,
                           });
                         }}
-                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] text-xs font-mono font-semibold hover:bg-[var(--cn-primary-hover)] transition-[background-color,transform] duration-150 ease-out active:scale-95 shadow-xs"
+                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] text-xs font-mono font-semibold hover:bg-[var(--cn-primary-hover)] transition-[background-color,transform] duration-150 ease-out active:scale-95 shadow-xs cursor-pointer"
                       >
                         <IconEye size={14} />
                         <span>Read Document</span>
@@ -954,10 +1006,31 @@ export function LessonPlayerPage() {
                     </div>
                   ) : (
                     <button
-                      onClick={() => {
-                        alert(`Exported ${filename}`);
+                      type="button"
+                      onClick={async () => {
+                        let exportUrl = resolvedMediaUrls[block.id];
+                        if (!exportUrl && block.src?.startsWith('vault-media://')) {
+                          const match = block.src.match(/^vault-media:\/\/([^/]+)\/(.+)$/);
+                          if (match?.[1] && match?.[2]) {
+                            exportUrl = (await getMediaBlobUrl(match[1], match[2], courseData.externalMountPath)) || undefined;
+                          }
+                        }
+                        if (exportUrl) {
+                          const a = document.createElement('a');
+                          a.href = exportUrl;
+                          a.download = filename;
+                          a.click();
+                        } else if (block.content) {
+                          const blob = new Blob([block.content], { type: 'text/plain;charset=utf-8' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = filename;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }
                       }}
-                      className="px-3.5 py-1.5 rounded-lg bg-[var(--cn-primary)] text-white text-xs font-mono font-medium hover:bg-[var(--cn-primary-hover)] transition-colors"
+                      className="px-3.5 py-1.5 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] text-xs font-mono font-medium hover:bg-[var(--cn-primary-hover)] transition-colors cursor-pointer"
                     >
                       Export File
                     </button>
@@ -1013,8 +1086,8 @@ export function LessonPlayerPage() {
                           <p className="text-xs font-semibold text-[var(--cn-text-primary)] truncate group-hover:text-[var(--cn-primary)]">
                             {item.title}
                           </p>
-                          <p className="text-[10px] text-[var(--cn-text-muted)] font-mono">
-                            {hasVideo ? 'Video Lecture' : hasDoc ? 'PDF Handout' : hasLink ? 'Reference Link' : 'Reading Note'}
+                          <p className="text-[11px] text-[var(--cn-text-muted)] font-mono">
+                            {hasVideo ? 'Video Lecture' : hasDoc ? 'Document / Slides' : hasLink ? 'Reference Link' : 'Reading Note'}
                           </p>
                         </div>
                       </div>
@@ -1111,7 +1184,7 @@ export function LessonPlayerPage() {
                   <button
                     onClick={handleQuizSubmit}
                     disabled={Object.keys(quizAnswers).length < activeLesson.quiz.questions.length}
-                    className="px-5 py-2 rounded-lg bg-[var(--cn-primary)] text-white text-xs font-mono font-semibold hover:bg-[var(--cn-primary-hover)] disabled:opacity-50 transition-colors shadow-xs"
+                    className="px-5 py-2 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] text-xs font-mono font-semibold hover:bg-[var(--cn-primary-hover)] disabled:opacity-50 transition-colors shadow-xs"
                   >
                     Submit Answers
                   </button>
@@ -1124,7 +1197,7 @@ export function LessonPlayerPage() {
           {isCompleted && (
             <div className="p-5 rounded-2xl border border-[var(--cn-success)]/40 bg-[var(--cn-success-tint)]/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-bottom-2 duration-200">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[var(--cn-success)] text-white flex items-center justify-center shrink-0 shadow-xs">
+                <div className="w-10 h-10 rounded-full bg-[var(--cn-success)] text-[var(--cn-primary-text)] flex items-center justify-center shrink-0 shadow-xs">
                   <IconCircleCheck size={22} />
                 </div>
                 <div>
@@ -1216,7 +1289,7 @@ export function LessonPlayerPage() {
                 />
                 <button
                   type="submit"
-                  className="px-3 py-1.5 rounded bg-[var(--cn-primary)] text-white text-xs font-mono font-semibold hover:bg-[var(--cn-primary-hover)] transition-colors"
+                  className="px-3 py-1.5 rounded bg-[var(--cn-primary)] text-[var(--cn-primary-text)] text-xs font-mono font-semibold hover:bg-[var(--cn-primary-hover)] transition-colors"
                 >
                   Pin
                 </button>
@@ -1236,18 +1309,24 @@ export function LessonPlayerPage() {
                     className="p-2.5 rounded-lg border border-[var(--cn-border)] bg-[var(--cn-bg)] flex items-center justify-between gap-2 text-xs group"
                   >
                     <button
+                      type="button"
                       onClick={() => seekTo(bm.timestampSeconds)}
-                      className="flex-1 text-left flex items-center gap-2 hover:text-[var(--cn-primary)] transition-colors truncate"
+                      className="flex-1 text-left flex items-center gap-2 hover:text-[var(--cn-primary)] transition-colors truncate cursor-pointer"
                     >
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-primary)] font-bold">
+                      <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-primary)] font-bold">
                         {formatTime(bm.timestampSeconds)}
                       </span>
                       <span className="truncate text-[var(--cn-text-primary)]">{bm.title}</span>
                     </button>
 
                     <button
-                      onClick={() => removeBookmark(activeLesson.id, bm.id)}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-[var(--cn-text-muted)] hover:text-[var(--cn-danger)] transition-[color,opacity,transform] duration-150 ease-out active:scale-90"
+                      type="button"
+                      onClick={() => {
+                        removeBookmark(activeLesson.id, bm.id);
+                        setBookmarkVersion((v) => v + 1);
+                      }}
+                      aria-label={`Remove bookmark ${bm.title}`}
+                      className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-1.5 text-[var(--cn-text-muted)] hover:text-[var(--cn-danger)] transition-[color,opacity,transform] duration-150 ease-out active:scale-90 cursor-pointer"
                     >
                       <IconTrash size={13} />
                     </button>
@@ -1271,9 +1350,9 @@ export function LessonPlayerPage() {
             <div className="space-y-4">
               {courseData.sections.map((section: SectionData) => (
                 <div key={section.id} className="space-y-1">
-                  <h5 className="text-[10px] font-mono font-bold text-[var(--cn-text-muted)] uppercase tracking-wider">
+                  <p className="text-[11px] font-mono font-bold text-[var(--cn-text-muted)] uppercase tracking-wider">
                     {section.title}
-                  </h5>
+                  </p>
                   <div className="space-y-1">
                     {section.lessons.map((item: LessonData) => {
                       const isCurrent = item.id === activeLesson.id;
@@ -1325,6 +1404,10 @@ export function LessonPlayerPage() {
                 activeDocumentText={aiDocContext || activeLesson.description}
                 subtitleTranscript={activeLessonSubtitleTranscript}
                 slidesData={undefined}
+                onToggleComplete={(completed) => {
+                  setIsCompleted(completed);
+                  setLessonProgress(courseData.id, activeLesson.id, { completed });
+                }}
                 onSeekTo={(sec) => seekTo(sec)}
                 onNavigateSlide={(slideNum) => {
                   setActiveSlideNumber(slideNum);
@@ -1333,10 +1416,10 @@ export function LessonPlayerPage() {
                       (b) => b.type === 'presentation' || b.filename?.toLowerCase().endsWith('.pptx')
                     );
                     if (pptxBlock) {
-                      setActivePptxViewer({
+                      openPptxViewer({
                         filename: pptxBlock.filename || pptxBlock.title || 'Presentation.pptx',
                         fileSizeBytes: pptxBlock.fileSizeBytes || 0,
-                        fileUrl: pptxBlock.src,
+                        fileUrl: resolvedMediaUrls[pptxBlock.id] || pptxBlock.src,
                       });
                     }
                   }
@@ -1347,10 +1430,10 @@ export function LessonPlayerPage() {
           </aside>
         )}
 
-        {/* Docked Side-by-Side Presentation / Handout Workbench Pane */}
+        {/* Docked Side-by-Side Presentation / Handout Workbench Pane (Mutually Exclusive) */}
         {workbenchMode === 'docked' && (activePptxViewer || activeDocViewer) && (
-          <aside className="w-full lg:w-1/2 border-l border-[var(--cn-border)] flex flex-col bg-[var(--cn-surface)] z-10 shrink-0 shadow-lg overflow-hidden animate-in fade-in slide-in-from-right-4 duration-200">
-            {activePptxViewer && (
+          <aside className="w-full h-[52vh] lg:h-auto lg:w-1/2 border-t lg:border-t-0 lg:border-l border-[var(--cn-border)] flex flex-col bg-[var(--cn-surface)] z-10 shrink-0 shadow-lg overflow-hidden animate-in fade-in slide-in-from-right-4 duration-200">
+            {activePptxViewer ? (
               <PptxPresentationViewer
                 filename={activePptxViewer.filename}
                 fileSizeBytes={activePptxViewer.fileSizeBytes}
@@ -1369,8 +1452,7 @@ export function LessonPlayerPage() {
                   setActiveSidePanel('ai-tutor');
                 }}
               />
-            )}
-            {activeDocViewer && (
+            ) : activeDocViewer ? (
               <EmbeddedDocumentViewer
                 filename={activeDocViewer.filename}
                 fileSizeBytes={activeDocViewer.fileSizeBytes}
@@ -1389,7 +1471,7 @@ export function LessonPlayerPage() {
                   setActiveSidePanel('ai-tutor');
                 }}
               />
-            )}
+            ) : null}
           </aside>
         )}
       </div>
@@ -1503,7 +1585,7 @@ export function LessonPlayerPage() {
                   setLessonProgress(courseData.id, activeLesson.id, { completed: true });
                 }
               }}
-              className="cn-btn-tactile flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--cn-success)] text-white text-xs font-mono font-semibold hover:bg-[var(--cn-success)]/90 shadow-xs"
+              className="cn-btn-tactile flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--cn-success)] text-[var(--cn-primary-text)] text-xs font-mono font-semibold hover:opacity-90 shadow-xs"
             >
               <span>Complete Course</span>
               <IconCircleCheck size={14} />

@@ -26,21 +26,21 @@ export function LandingPage() {
   const [simulatedDriveConnected, setSimulatedDriveConnected] = useState(true);
 
   return (
-    <div className="min-h-screen bg-[var(--cn-bg)] text-[var(--cn-text-primary)] selection:bg-[#57C564]/20 selection:text-[#57C564]">
+    <div className="min-h-screen bg-[var(--cn-bg)] text-[var(--cn-text-primary)] selection:bg-[var(--cn-primary-tint)] selection:text-[var(--cn-primary)]">
       {/* ── 1. AMBIENT HERO SECTION ─────────────────────────────────── */}
       <section className="relative overflow-hidden pt-12 pb-20 md:pt-20 md:pb-28 px-6 md:px-12 border-b border-[var(--cn-border)]">
         {/* Ambient Radial Gradient Mesh */}
         <div 
-          className="absolute inset-0 pointer-events-none opacity-20"
+          className="absolute inset-0 pointer-events-none opacity-25"
           style={{
-            backgroundImage: `radial-gradient(circle at 50% 20%, rgba(87, 197, 100, 0.25) 0%, transparent 60%)`,
+            backgroundImage: `radial-gradient(circle at 50% 20%, var(--theme-glow) 0%, transparent 60%)`,
           }}
         />
 
         <div className="max-w-6xl mx-auto space-y-8 relative z-10 text-center flex flex-col items-center">
           {/* Top Pill Badges */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold bg-[#57C564]/10 text-[#57C564] border border-[#57C564]/30 moss-glow-sm">
-            <IconBroadcast size={14} className="text-[#57C564]" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold bg-[var(--cn-primary-tint)] text-[var(--cn-primary)] border border-[var(--cn-primary)]/30 moss-glow-sm">
+            <IconBroadcast size={14} className="text-[var(--cn-primary)]" />
             <span>OPEN-SOURCE • PRIVATE OFFLINE LEARNING</span>
           </div>
 
@@ -48,7 +48,7 @@ export function LandingPage() {
           <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight max-w-4xl font-display leading-[1.12] text-[var(--cn-text-primary)] text-pretty">
             Autonomous, offline study with{' '}
             <span className="text-[var(--cn-primary)]">
-              VLC & PDF.js
+              VLC & Document
             </span>{' '}
             power.
           </h1>
@@ -57,7 +57,7 @@ export function LandingPage() {
           <p className="text-base sm:text-lg md:text-xl text-[var(--cn-text-secondary)] max-w-3xl leading-relaxed font-sans text-pretty">
             Transform any computer into a private offline study space. Import course archives,
             amplify low-volume lecture audio up to <span className="text-[var(--cn-text-primary)] font-semibold">200% with VLC Web Audio</span>,
-            and inspect slide decks with an embedded <span className="text-[var(--cn-text-primary)] font-semibold">Mozilla PDF.js reader</span>.
+            and inspect slide decks and handouts with an embedded <span className="text-[var(--cn-text-primary)] font-semibold">PDF & Document Reader</span>.
             Zero cloud tracking. 100% private.
           </p>
 
@@ -96,7 +96,7 @@ export function LandingPage() {
             <div className="p-3.5 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] card-tactile">
               <span className="text-[11px] text-[var(--cn-text-muted)] uppercase block font-semibold">Video Core</span>
               <span className="text-xs font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 mt-1">
-                <IconBroadcast size={14} className="text-[#EA580C]" />
+                <IconBroadcast size={14} className="text-[var(--cn-accent)]" />
                 VLC 200% Gain
               </span>
             </div>
@@ -104,15 +104,15 @@ export function LandingPage() {
             <div className="p-3.5 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] card-tactile">
               <span className="text-[11px] text-[var(--cn-text-muted)] uppercase block font-semibold">Doc Reader</span>
               <span className="text-xs font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 mt-1">
-                <IconFileText size={14} className="text-[#3B82F6]" />
-                Mozilla PDF.js
+                <IconFileText size={14} className="text-[var(--cn-info)]" />
+                PDF & Handouts
               </span>
             </div>
 
             <div className="p-3.5 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] card-tactile">
               <span className="text-[11px] text-[var(--cn-text-muted)] uppercase block font-semibold">Offline Storage</span>
               <span className="text-xs font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 mt-1">
-                <IconDeviceFloppy size={14} className="text-[#57C564]" />
+                <IconDeviceFloppy size={14} className="text-[var(--cn-success)]" />
                 Private SQLite
               </span>
             </div>
@@ -120,7 +120,7 @@ export function LandingPage() {
             <div className="p-3.5 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] card-tactile">
               <span className="text-[11px] text-[var(--cn-text-muted)] uppercase block font-semibold">Multi-Audience</span>
               <span className="text-xs font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 mt-1">
-                <IconShieldCheck size={14} className="text-[#A855F7]" />
+                <IconShieldCheck size={14} className="text-[var(--cn-primary)]" />
                 9 Bespoke Themes
               </span>
             </div>
@@ -168,7 +168,7 @@ export function LandingPage() {
                 }`}
               >
                 <IconFileText size={14} />
-                <span>Mozilla PDF.js Reader</span>
+                <span>Document & PDF Reader</span>
               </button>
 
               <button
@@ -190,12 +190,12 @@ export function LandingPage() {
             {/* TAB 1: VLC VIDEO ENGINE */}
             {activeDemoTab === 'vlc' && (
               <div className="space-y-6">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-[#57C564] font-bold flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                  <span className="text-[var(--cn-primary)] font-bold flex items-center gap-1.5">
                     <IconBroadcast size={14} />
                     Live VLC Media Suite Engine (Sample Stream)
                   </span>
-                  <span className="text-slate-400">
+                  <span className="text-[var(--cn-text-secondary)]">
                     Features: 200% Audio Gain Booster • Frame Stepper • A-B Looper • Speech Filter
                   </span>
                 </div>
@@ -209,31 +209,31 @@ export function LandingPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
                   <div className="p-4 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] space-y-1.5">
-                    <h4 className="text-xs font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 font-mono">
-                      <IconAdjustmentsHorizontal size={14} className="text-[#57C564]" />
+                    <h3 className="text-xs font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 font-mono">
+                      <IconAdjustmentsHorizontal size={14} className="text-[var(--cn-primary)]" />
                       200% Super-Gain Booster
-                    </h4>
-                    <p className="text-[11px] text-[var(--cn-text-secondary)] leading-relaxed">
+                    </h3>
+                    <p className="text-xs text-[var(--cn-text-secondary)] leading-relaxed">
                       Laptops often struggle with quiet recorded lecture audio. Our Web Audio graph boosts volume up to 2.0x safely.
                     </p>
                   </div>
 
                   <div className="p-4 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] space-y-1.5">
-                    <h4 className="text-xs font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 font-mono">
-                      <IconRepeat size={14} className="text-[#F59E0B]" />
+                    <h3 className="text-xs font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 font-mono">
+                      <IconRepeat size={14} className="text-[var(--cn-warning)]" />
                       A-B Interval Looper
-                    </h4>
-                    <p className="text-[11px] text-[var(--cn-text-secondary)] leading-relaxed">
+                    </h3>
+                    <p className="text-xs text-[var(--cn-text-secondary)] leading-relaxed">
                       Mark Point A and Point B on the seekbar to loop difficult algorithmic proofs and code explanations seamlessly.
                     </p>
                   </div>
 
                   <div className="p-4 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-surface)] space-y-1.5">
-                    <h4 className="text-xs font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 font-mono">
-                      <IconExternalLink size={14} className="text-[#3B82F6]" />
+                    <h3 className="text-xs font-bold text-[var(--cn-text-primary)] flex items-center gap-1.5 font-mono">
+                      <IconExternalLink size={14} className="text-[var(--cn-info)]" />
                       Native VLC Desktop Bridge
-                    </h4>
-                    <p className="text-[11px] text-[var(--cn-text-secondary)] leading-relaxed">
+                    </h3>
+                    <p className="text-xs text-[var(--cn-text-secondary)] leading-relaxed">
                       Prefer standalone desktop playback? Click "Open in VLC" to stream media directly into the official VLC Media Player.
                     </p>
                   </div>
@@ -241,15 +241,15 @@ export function LandingPage() {
               </div>
             )}
 
-            {/* TAB 2: PDF.JS READER ENGINE */}
+            {/* TAB 2: DOCUMENT & PDF READER */}
             {activeDemoTab === 'pdf' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-[#57C564] font-bold flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                  <span className="text-[var(--cn-primary)] font-bold flex items-center gap-1.5">
                     <IconFileText size={14} />
-                    Embedded Mozilla PDF.js Document Studio
+                    Embedded PDF & Handout Reader
                   </span>
-                  <span className="text-slate-400">
+                  <span className="text-[var(--cn-text-secondary)]">
                     Features: Two-Page Spread • In-Document Search • Page Jump • Fullscreen Presentation
                   </span>
                 </div>
@@ -280,11 +280,12 @@ export function LandingPage() {
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => setSimulatedDriveConnected(!simulatedDriveConnected)}
-                      className={`px-4 py-2 rounded-lg text-xs font-mono font-bold transition-colors ${
+                      className={`px-4 py-2 rounded-lg text-xs font-mono font-bold transition-colors cursor-pointer ${
                         simulatedDriveConnected
-                          ? 'bg-red-500/20 text-red-400 border border-red-500/40 hover:bg-red-500/30'
-                          : 'bg-[#57C564] text-black font-bold'
+                          ? 'bg-[var(--cn-danger-tint)] text-[var(--cn-danger)] border border-[var(--cn-danger)]/40 hover:opacity-90'
+                          : 'bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-bold'
                       }`}
                     >
                       {simulatedDriveConnected ? 'Simulate Disconnect' : 'Reconnect USB Drive'}
@@ -293,23 +294,23 @@ export function LandingPage() {
 
                   {/* Simulator State Card */}
                   <div className="p-4 rounded-xl border border-[var(--cn-border)] bg-[var(--cn-bg)] space-y-3">
-                    <div className="flex items-center justify-between text-xs font-mono">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
                       <span className="text-[var(--cn-text-secondary)]">External Media Mount: /media/usb-courses</span>
-                      <span className={`px-2 py-0.5 rounded font-bold ${simulatedDriveConnected ? 'bg-[#57C564]/20 text-[#57C564]' : 'bg-red-500/20 text-red-400'}`}>
+                      <span className={`px-2 py-0.5 rounded font-bold ${simulatedDriveConnected ? 'bg-[var(--cn-success-tint)] text-[var(--cn-success)]' : 'bg-[var(--cn-danger-tint)] text-[var(--cn-danger)]'}`}>
                         {simulatedDriveConnected ? '● DRIVE CONNECTED' : '○ DRIVE UNPLUGGED'}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs font-mono pt-2">
                       <div className="p-3 rounded-lg border border-[var(--cn-border)] bg-[var(--cn-surface)] space-y-1">
-                        <span className="text-[10px] text-[var(--cn-text-muted)] uppercase block font-semibold">Video Stream</span>
-                        <p className={simulatedDriveConnected ? 'text-[#57C564]' : 'text-[#F59E0B]'}>
+                        <span className="text-[11px] text-[var(--cn-text-muted)] uppercase block font-semibold">Video Stream</span>
+                        <p className={simulatedDriveConnected ? 'text-[var(--cn-success)]' : 'text-[var(--cn-warning)]'}>
                           {simulatedDriveConnected ? '✓ 1080p MP4 Ready' : '⚠ Fallback card shown — no crash'}
                         </p>
                       </div>
 
-                      <div className="p-3 rounded-lg border border-[#57C564]/30 bg-[#57C564]/10 space-y-1">
-                        <span className="text-[10px] text-[#57C564] uppercase block font-bold">Internal Learning Records</span>
+                      <div className="p-3 rounded-lg border border-[var(--cn-success)]/30 bg-[var(--cn-success-tint)] space-y-1">
+                        <span className="text-[11px] text-[var(--cn-success)] uppercase block font-bold">Internal Learning Records</span>
                         <p className="text-[var(--cn-text-primary)] font-bold">
                           ✓ 100% Preserved (Notes, Bookmarks, Quizzes active in SQLite)
                         </p>
@@ -337,7 +338,7 @@ export function LandingPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <div className="p-6 rounded-2xl border border-[var(--cn-border)] bg-[var(--cn-surface)] space-y-3 card-tactile">
-              <div className="w-10 h-10 rounded-xl bg-[#57C564]/10 text-[#57C564] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-[var(--cn-success-tint)] text-[var(--cn-success)] flex items-center justify-center">
                 <IconDeviceFloppy size={20} />
               </div>
               <h3 className="font-bold text-base text-[var(--cn-text-primary)]">Private Offline Storage</h3>
@@ -347,7 +348,7 @@ export function LandingPage() {
             </div>
 
             <div className="p-6 rounded-2xl border border-[var(--cn-border)] bg-[var(--cn-surface)] space-y-3 card-tactile">
-              <div className="w-10 h-10 rounded-xl bg-[#EA580C]/10 text-[#EA580C] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-[var(--cn-accent-tint)] text-[var(--cn-accent)] flex items-center justify-center">
                 <IconBroadcast size={20} />
               </div>
               <h3 className="font-bold text-base text-[var(--cn-text-primary)]">VLC Media Suite</h3>
@@ -357,17 +358,17 @@ export function LandingPage() {
             </div>
 
             <div className="p-6 rounded-2xl border border-[var(--cn-border)] bg-[var(--cn-surface)] space-y-3 card-tactile">
-              <div className="w-10 h-10 rounded-xl bg-[#3B82F6]/10 text-[#3B82F6] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-[var(--cn-info-tint)] text-[var(--cn-info)] flex items-center justify-center">
                 <IconFileText size={20} />
               </div>
-              <h3 className="font-bold text-base text-[var(--cn-text-primary)]">Mozilla PDF.js Core</h3>
+              <h3 className="font-bold text-base text-[var(--cn-text-primary)]">PDF & Document Reader</h3>
               <p className="text-xs text-[var(--cn-text-secondary)] leading-relaxed">
-                Full-featured document reading with two-page book spreads, in-document keyword search, thumbnail filmstrips, and distraction-free fullscreen.
+                Inline PDF viewing paired with structured handout reading, two-page book spreads, in-document keyword search, and distraction-free fullscreen.
               </p>
             </div>
 
             <div className="p-6 rounded-2xl border border-[var(--cn-border)] bg-[var(--cn-surface)] space-y-3 card-tactile">
-              <div className="w-10 h-10 rounded-xl bg-[#F59E0B]/10 text-[#F59E0B] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-[var(--cn-warning-tint)] text-[var(--cn-warning)] flex items-center justify-center">
                 <IconLock size={20} />
               </div>
               <h3 className="font-bold text-base text-[var(--cn-text-primary)]">Safe Archive Decompression</h3>

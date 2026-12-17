@@ -184,7 +184,7 @@ export function CurriculumRoadmapDiagram({
                           className={clsx(
                             'relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-[background-color,border-color,color] duration-150 ease-out',
                             isLessonCompleted
-                              ? 'border-[var(--cn-primary)] bg-[var(--cn-primary)] text-white shadow-sm'
+                              ? 'border-[var(--cn-primary)] bg-[var(--cn-primary)] text-[var(--cn-primary-text)] shadow-sm'
                               : isActive
                               ? 'border-[var(--cn-primary)] bg-[var(--cn-bg)] text-[var(--cn-primary)] ring-4 ring-[var(--cn-primary-tint)]'
                               : 'border-[var(--cn-border)] bg-[var(--cn-bg)] text-[var(--cn-text-muted)] group-hover:border-[var(--cn-text-secondary)]',
@@ -218,7 +218,7 @@ export function CurriculumRoadmapDiagram({
                                   {lesson.title}
                                 </span>
                                 {isActive && (
-                                  <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-[var(--cn-primary)] text-white">
+                                  <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold uppercase tracking-wider bg-[var(--cn-primary)] text-[var(--cn-primary-text)]">
                                     Current
                                   </span>
                                 )}

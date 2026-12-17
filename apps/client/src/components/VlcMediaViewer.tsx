@@ -491,12 +491,16 @@ export function VlcMediaViewer({
   // Keyboard Shortcuts with stable listeners (Fixes Items 3 & 4)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      revealControls();
-      const activeTag = (e.target as HTMLElement)?.tagName?.toUpperCase();
-      const isEditable = (e.target as HTMLElement)?.isContentEditable;
+      const target = e.target as HTMLElement | null;
+      const activeTag = target?.tagName?.toUpperCase() || '';
+      const isEditable = target?.isContentEditable;
       if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(activeTag) || isEditable) {
         return;
       }
+      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) {
+        return;
+      }
+      revealControls();
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -833,7 +837,7 @@ export function VlcMediaViewer({
     return (
       <div 
         ref={containerRef}
-        className={`w-full bg-gradient-to-br from-[#181920] to-[#0f1015] border border-[var(--cn-border)] rounded-2xl p-6 md:p-8 shadow-xl space-y-6 select-none ${className}`}
+        className={`w-full bg-[var(--cn-surface)] border border-[var(--cn-border)] text-[var(--cn-text-primary)] rounded-2xl p-6 md:p-8 shadow-xl space-y-6 select-none ${className}`}
       >
         <video
           key={`${lessonId}-${src}`}
@@ -861,15 +865,15 @@ export function VlcMediaViewer({
             <IconHeadphones size={28} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[#EA580C]/20 text-[#FB923C] border border-[#EA580C]/30">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[var(--cn-accent-tint)] text-[var(--cn-accent)] border border-[var(--cn-accent)]/30">
                 AUDIO LECTURE
               </span>
-              <span className="text-[10px] font-mono text-[var(--cn-text-muted)]">
+              <span className="text-[11px] font-mono text-[var(--cn-text-muted)]">
                 Offline Vault Audio
               </span>
             </div>
-            <h3 className="font-bold text-base text-white truncate mt-1">{title}</h3>
+            <h3 className="font-bold text-base text-[var(--cn-text-primary)] truncate mt-1">{title}</h3>
           </div>
         </div>
 
@@ -877,6 +881,7 @@ export function VlcMediaViewer({
         <div className="space-y-1">
           <input
             type="range"
+            aria-label="Audio seek timeline"
             min={0}
             max={duration || 100}
             value={isSeeking ? seekSliderValue : currentTime}
@@ -907,54 +912,76 @@ export function VlcMediaViewer({
             onPointerCancel={() => {
               handleSeekCommit(seekSliderValueRef.current);
             }}
-            className="w-full h-1.5 bg-white/20 hover:h-2 rounded-lg appearance-none cursor-pointer accent-[var(--cn-brand)] transition-[height] duration-150 ease-out"
+            className="w-full h-1.5 bg-[var(--cn-border)] hover:h-2 rounded-lg appearance-none cursor-pointer accent-[var(--cn-primary)] transition-[height] duration-150 ease-out"
           />
-          <div className="flex items-center justify-between text-xs font-mono text-white/70">
+          <div className="flex items-center justify-between text-xs font-mono text-[var(--cn-text-secondary)]">
             <span>{formatTime(currentTime)}</span>
             <span>{formatTime(duration)}</span>
           </div>
         </div>
 
         {/* Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/10">
-          <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--cn-border)]">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
             <button
+              type="button"
               onClick={togglePlay}
-              className="p-2.5 rounded-xl bg-[var(--cn-brand)] text-black font-bold hover:brightness-110 transition-[transform,filter] duration-150 ease-out shadow-md active:scale-95"
+              className="p-2.5 rounded-xl bg-[var(--cn-primary)] text-[var(--cn-primary-text)] font-bold hover:bg-[var(--cn-primary-hover)] transition-[transform,background-color] duration-150 ease-out shadow-sm active:scale-95 cursor-pointer"
               title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+              aria-label={isPlaying ? 'Pause audio' : 'Play audio'}
             >
               {isPlaying ? <IconPlayerPause size={18} /> : <IconPlayerPlay size={18} />}
             </button>
 
             <button
+              type="button"
               onClick={() => seekRelative(-5)}
-              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white font-mono"
+              className="px-2.5 py-1 rounded-lg bg-[var(--cn-surface-subtle)] hover:bg-[var(--cn-surface-hover)] border border-[var(--cn-border)] text-xs text-[var(--cn-text-primary)] font-mono cursor-pointer"
             >
               -5s
             </button>
             <button
+              type="button"
               onClick={() => seekRelative(5)}
-              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs text-white font-mono"
+              className="px-2.5 py-1 rounded-lg bg-[var(--cn-surface-subtle)] hover:bg-[var(--cn-surface-hover)] border border-[var(--cn-border)] text-xs text-[var(--cn-text-primary)] font-mono cursor-pointer"
             >
               +5s
             </button>
 
-            <button
-              onClick={() => setIsMuted(!isMuted)}
-              className="p-1.5 text-white/80 hover:text-white"
-            >
-              {isMuted ? <IconVolumeOff size={18} /> : <IconVolume size={18} />}
-            </button>
+            <div className="flex items-center gap-1.5 pl-1">
+              <button
+                type="button"
+                onClick={() => setIsMuted(!isMuted)}
+                className="p-1.5 text-[var(--cn-text-secondary)] hover:text-[var(--cn-text-primary)] cursor-pointer"
+                aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
+              >
+                {isMuted ? <IconVolumeOff size={18} /> : <IconVolume size={18} />}
+              </button>
+              <input
+                type="range"
+                aria-label="Audio volume"
+                min={0}
+                max={100}
+                value={isMuted ? 0 : Math.min(100, volumePercent)}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  if (isMuted && val > 0) setIsMuted(false);
+                  setVolumePercent(val);
+                }}
+                className="w-16 sm:w-20 h-1 bg-[var(--cn-border)] rounded-lg appearance-none cursor-pointer accent-[var(--cn-primary)]"
+              />
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
             <select
+              aria-label="Playback speed"
               value={playbackSpeed}
               onChange={(e) => changeSpeed(parseFloat(e.target.value))}
-              className="bg-white/10 border border-white/20 rounded-lg px-2.5 py-1 text-xs font-mono text-white cursor-pointer"
+              className="bg-[var(--cn-surface-subtle)] border border-[var(--cn-border)] rounded-lg px-2.5 py-1 text-xs font-mono text-[var(--cn-text-primary)] cursor-pointer"
             >
               {speedOptions.map((s) => (
-                <option key={s} value={s} className="bg-[#121316] text-white">
+                <option key={s} value={s} className="bg-[var(--cn-surface)] text-[var(--cn-text-primary)]">
                   {s}x
                 </option>
               ))}
@@ -1041,7 +1068,7 @@ export function VlcMediaViewer({
             <IconAlertTriangle size={28} />
           </div>
           <div className="space-y-1.5 max-w-md">
-            <h4 className="text-base font-bold text-white tracking-tight">{errorTitle}</h4>
+            <p className="text-base font-bold text-white tracking-tight">{errorTitle}</p>
             <p className="text-xs text-white/80 font-mono leading-relaxed">
               {errorMessage}
             </p>
@@ -1074,7 +1101,7 @@ export function VlcMediaViewer({
 
       {/* Buffering Loader Overlay */}
       {(isBuffering || !src) && !hasPlaybackError && (
-        <div className="absolute inset-0 z-25 bg-black/75 backdrop-blur-xs flex items-center justify-center pointer-events-none transition-opacity duration-200 ease-out">
+        <div className="absolute inset-0 z-15 bg-black/75 backdrop-blur-xs flex items-center justify-center pointer-events-none transition-opacity duration-200 ease-out">
           <ThemeLoader size="lg" text={!src ? 'Accessing Local Vault...' : 'Buffering Stream...'} />
         </div>
       )}
@@ -1115,30 +1142,35 @@ export function VlcMediaViewer({
 
           {/* VLC Advanced Panel Toggle */}
           <button
+            type="button"
             onClick={() => setShowVlcPanel(!showVlcPanel)}
-            className={`p-1.5 rounded-md border text-xs font-mono transition-colors ${
+            className={`p-1.5 rounded-md border text-xs font-mono transition-colors cursor-pointer ${
               showVlcPanel
                 ? 'bg-[var(--cn-brand)] text-black border-[var(--cn-brand)] font-bold'
                 : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
             }`}
             title="VLC Advanced Audio/Video Adjustments"
+            aria-label="Toggle audio and video adjustments"
+            aria-expanded={showVlcPanel}
           >
             <IconAdjustmentsHorizontal size={15} />
           </button>
         </div>
       </div>
 
-      {/* VLC Advanced Audio & Codec Drawer */}
+      {/* VLC Advanced Audio & Codec Drawer (Scroll-bounded for mobile & docked viewports) */}
       {showVlcPanel && (
-        <div className="absolute top-14 right-4 w-72 rounded-xl bg-black/95 backdrop-blur-xl border border-[var(--cn-border)] p-4 shadow-2xl z-30 space-y-3.5 text-xs font-mono text-white">
+        <div className="absolute top-12 sm:top-14 right-3 w-[min(18rem,calc(100%-1.5rem))] max-h-[calc(100%-4.5rem)] overflow-y-auto rounded-xl bg-black/95 backdrop-blur-xl border border-[var(--cn-border)] p-4 shadow-2xl z-30 space-y-3.5 text-xs font-mono text-white">
           <div className="flex items-center justify-between pb-2 border-b border-white/10">
             <span className="font-bold flex items-center gap-1.5 text-[var(--cn-brand)]">
               <IconAdjustmentsHorizontal size={14} />
               Audio & Video Settings
             </span>
             <button 
+              type="button"
               onClick={() => setShowVlcPanel(false)}
-              className="text-white/60 hover:text-white"
+              className="p-1 text-white/70 hover:text-white cursor-pointer"
+              aria-label="Close audio and video settings"
             >
               ✕
             </button>
@@ -1154,6 +1186,7 @@ export function VlcMediaViewer({
             </div>
             <input
               type="range"
+              aria-label="Audio gain booster"
               min={0}
               max={200}
               value={volumePercent}
@@ -1164,19 +1197,20 @@ export function VlcMediaViewer({
               }}
               className="w-full h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-[var(--cn-brand)]"
             />
-            <p className="text-[10px] text-white/50">VLC amplification for quiet lecture audio.</p>
+            <p className="text-[11px] text-white/60">Amplification up to 200% for quiet lecture audio.</p>
           </div>
 
           {/* Speech Clarity Filter */}
           <div className="flex items-center justify-between pt-1">
             <span className="text-[11px] text-white/80">Vocal Clarity Boost</span>
             <button
+              type="button"
               onClick={() => {
                 ensureAudioGraph();
                 setIsSpeechBoostEnabled(!isSpeechBoostEnabled);
                 showToast(!isSpeechBoostEnabled ? 'Vocal Clarity Enabled (+6dB @ 2.5kHz)' : 'Vocal Clarity Disabled');
               }}
-              className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors ${
+              className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-colors cursor-pointer ${
                 isSpeechBoostEnabled
                   ? 'bg-[var(--cn-brand)] text-black border-[var(--cn-brand)]'
                   : 'bg-white/10 text-white/80 border-white/20 hover:bg-white/20'
@@ -1189,18 +1223,19 @@ export function VlcMediaViewer({
           {/* Aspect Ratio Switcher */}
           <div className="space-y-1.5 pt-1 border-t border-white/10">
             <span className="text-[11px] text-white/80">Aspect Ratio Fit</span>
-            <div className="grid grid-cols-4 gap-1 text-[10px]">
+            <div className="grid grid-cols-4 gap-1 text-[11px]">
               {(['contain', 'cover', 'fill', '4:3'] as const).map((mode) => (
                 <button
+                  type="button"
                   key={mode}
                   onClick={() => {
                     setAspectRatio(mode);
                     showToast(`Aspect Ratio: ${mode.toUpperCase()}`);
                   }}
-                  className={`py-1 rounded border transition-colors capitalize ${
+                  className={`py-1 rounded border transition-colors capitalize cursor-pointer ${
                     aspectRatio === mode
                       ? 'bg-[var(--cn-brand)] text-black border-[var(--cn-brand)] font-bold'
-                      : 'bg-white/10 text-white/70 border-white/10 hover:bg-white/20'
+                      : 'bg-white/10 text-white/75 border-white/10 hover:bg-white/20'
                   }`}
                 >
                   {mode}
@@ -1214,15 +1249,16 @@ export function VlcMediaViewer({
             <div className="flex items-center justify-between text-[11px]">
               <span className="text-white/80">A-B Segment Loop</span>
               {(loopA !== null || loopB !== null) && (
-                <button onClick={clearLoop} className="text-[10px] text-[var(--cn-brand)] hover:underline">
+                <button type="button" onClick={clearLoop} className="text-[11px] text-[var(--cn-brand)] hover:underline cursor-pointer">
                   Reset
                 </button>
               )}
             </div>
             <div className="flex gap-1.5">
               <button
+                type="button"
                 onClick={handleSetLoopA}
-                className={`flex-1 py-1 rounded text-[10px] font-bold border transition-colors ${
+                className={`flex-1 py-1 rounded text-[11px] font-bold border transition-colors cursor-pointer ${
                   loopA !== null
                     ? 'bg-white/20 text-[var(--cn-brand)] border-[var(--cn-brand)]/40'
                     : 'bg-white/10 text-white/80 border-white/10 hover:bg-white/20'
@@ -1231,8 +1267,9 @@ export function VlcMediaViewer({
                 Set [A] {loopA !== null ? `(${formatTime(loopA)})` : ''}
               </button>
               <button
+                type="button"
                 onClick={handleSetLoopB}
-                className={`flex-1 py-1 rounded text-[10px] font-bold border transition-colors ${
+                className={`flex-1 py-1 rounded text-[11px] font-bold border transition-colors cursor-pointer ${
                   loopB !== null
                     ? 'bg-[var(--cn-brand)] text-black border-[var(--cn-brand)]'
                     : 'bg-white/10 text-white/80 border-white/10 hover:bg-white/20'
@@ -1310,63 +1347,86 @@ export function VlcMediaViewer({
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Play/Pause */}
             <button
+              type="button"
               onClick={togglePlay}
-              className="cn-btn-tactile p-2 rounded-lg bg-[var(--cn-brand)] text-black hover:brightness-110 font-bold shadow-sm"
+              className="cn-btn-tactile p-2 rounded-lg bg-[var(--cn-brand)] text-black hover:brightness-110 font-bold shadow-sm cursor-pointer"
               title={isPlaying ? 'Pause (Space)' : 'Play (Space)'}
+              aria-label={isPlaying ? 'Pause video' : 'Play video'}
             >
               {isPlaying ? <IconPlayerPause size={17} /> : <IconPlayerPlay size={17} />}
             </button>
 
             {/* Frame-by-Frame Steppers */}
             <button
+              type="button"
               onClick={() => stepFrame(-1)}
-              className="cn-btn-tactile px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] text-white/80 hover:text-white hidden sm:inline-block"
+              className="cn-btn-tactile px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[11px] text-white/85 hover:text-white hidden sm:inline-block cursor-pointer"
               title="Step -1 Frame (-33ms)"
+              aria-label="Step back one frame"
             >
               ◀|
             </button>
             <button
+              type="button"
               onClick={() => stepFrame(1)}
-              className="cn-btn-tactile px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] text-white/80 hover:text-white hidden sm:inline-block"
+              className="cn-btn-tactile px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[11px] text-white/85 hover:text-white hidden sm:inline-block cursor-pointer"
               title="Step +1 Frame (+33ms)"
+              aria-label="Step forward one frame"
             >
               |▶
             </button>
 
             {/* Jump -5s / +5s */}
             <button
+              type="button"
               onClick={() => seekRelative(-5)}
-              className="cn-btn-tactile px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[11px] hover:text-[var(--cn-brand)] hidden sm:inline-block"
+              className="cn-btn-tactile px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[11px] hover:text-[var(--cn-brand)] hidden sm:inline-block cursor-pointer"
               title="Rewind 5s (←)"
             >
               -5s
             </button>
             <button
+              type="button"
               onClick={() => seekRelative(5)}
-              className="cn-btn-tactile px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[11px] hover:text-[var(--cn-brand)] hidden sm:inline-block"
+              className="cn-btn-tactile px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/15 text-[11px] hover:text-[var(--cn-brand)] hidden sm:inline-block cursor-pointer"
               title="Forward 5s (→)"
             >
               +5s
             </button>
 
-            {/* Mute and Volume Indicator */}
+            {/* Mute, Inline Volume Slider & Indicator */}
             <div className="flex items-center gap-1.5 pl-1">
               <button
+                type="button"
                 onClick={() => {
                   setIsMuted(!isMuted);
                 }}
-                className="cn-btn-tactile p-1 hover:text-[var(--cn-brand)]"
+                className="cn-btn-tactile p-1 hover:text-[var(--cn-brand)] cursor-pointer"
                 title={isMuted ? 'Unmute (M)' : 'Mute (M)'}
+                aria-label={isMuted ? 'Unmute' : 'Mute'}
               >
                 {isMuted || volumePercent === 0 ? <IconVolumeOff size={17} /> : <IconVolume size={17} />}
               </button>
-              <span className={`text-[10px] ${volumePercent > 100 ? 'text-[#F59E0B] font-bold' : 'text-white/70'}`}>
+              <input
+                type="range"
+                aria-label="Volume"
+                min={0}
+                max={100}
+                value={isMuted ? 0 : Math.min(100, volumePercent)}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value, 10);
+                  if (isMuted && val > 0) setIsMuted(false);
+                  setVolumePercent(val);
+                }}
+                className="hidden md:block w-14 lg:w-18 h-1 bg-white/25 rounded-lg appearance-none cursor-pointer accent-[var(--cn-brand)]"
+              />
+              <span className={`text-[11px] tabular-nums ${volumePercent > 100 ? 'text-[#F59E0B] font-bold' : 'text-white/75'}`}>
                 {isMuted ? '0%' : `${volumePercent}%`}
               </span>
             </div>
 
             {/* Time Stamp */}
-            <span className="text-[11px] text-white/80 pl-1">
+            <span className="text-[11px] text-white/85 pl-1 tabular-nums">
               {formatTime(currentTime)} / {formatTime(duration)}
             </span>
           </div>
@@ -1383,16 +1443,18 @@ export function VlcMediaViewer({
               />
               {activeSubtitles.length > 0 && (
                 <button
+                  type="button"
                   onClick={toggleCaptions}
-                  className={`cn-btn-tactile flex items-center gap-1 px-2 py-0.5 rounded text-xs ${
+                  className={`cn-btn-tactile flex items-center gap-1 px-2 py-0.5 rounded text-xs cursor-pointer ${
                     isCaptionsVisible
                       ? 'bg-[var(--cn-brand)] text-black font-bold'
                       : 'bg-white/10 text-white/80 hover:bg-white/20'
                   }`}
                   title={isCaptionsVisible ? 'Turn Off Closed Captions (C)' : 'Turn On Closed Captions (C)'}
+                  aria-label="Toggle closed captions"
                 >
                   <IconBadgeCc size={16} />
-                  <span className="text-[10px] hidden sm:inline">CC</span>
+                  <span className="text-[11px] hidden sm:inline">CC</span>
                 </button>
               )}
               {activeSubtitles.length > 1 && (

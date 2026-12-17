@@ -26,12 +26,13 @@
                    || localStorage.getItem('cn-theme');
           var darkThemes = ['obsidian', 'cyberpunk', 'oled', 'dark'];
           var validThemes = ['obsidian', 'halal', 'sakura', 'toybox', 'cyberpunk', 'manga', 'ghibli', 'oled', 'paper'];
-          var theme = 'obsidian';
+          var theme = 'manga';
           if (saved === 'dark') theme = 'obsidian';
           else if (saved === 'light') theme = 'paper';
           else if (saved && validThemes.indexOf(saved) !== -1) theme = saved;
           document.documentElement.setAttribute('data-theme', theme);
-          var isDark = darkThemes.indexOf(theme) !== -1;
+          var mode = localStorage.getItem('coursenest_color_mode_v1') || sessionStorage.getItem('coursenest_color_mode_v1');
+          var isDark = mode === 'dark' || (mode !== 'light' && darkThemes.indexOf(theme) !== -1);
           if (isDark) {
             document.documentElement.classList.add('dark');
           } else {

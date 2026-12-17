@@ -273,7 +273,7 @@ export function SettingsPage() {
                 </h2>
               </div>
               <span
-                className={`text-[10px] font-mono px-2.5 py-1 rounded font-bold border ${
+                className={`text-[11px] font-mono px-2.5 py-1 rounded font-bold border ${
                   storageConfig.isMounted
                     ? 'bg-[var(--cn-success-tint)] text-[var(--cn-success)] border-[var(--cn-success)]/40'
                     : 'bg-[var(--cn-danger-tint)] text-[var(--cn-danger)] border-[var(--cn-danger)]/40'
@@ -327,25 +327,25 @@ export function SettingsPage() {
                   <label className="text-xs font-mono font-semibold text-[var(--cn-text-secondary)]">
                     External Mount Path (Linux / USB / SD Card)
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <input
                       type="text"
                       value={customPathInput}
                       onChange={(e) => setCustomPathInput(e.target.value)}
                       placeholder="/media/usb-drive/coursenest_media"
-                      className="flex-1 px-3 py-1.5 rounded-lg border border-[var(--cn-border)] bg-[var(--cn-surface)] text-xs font-mono text-[var(--cn-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--cn-primary)]"
+                      className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-[var(--cn-border)] bg-[var(--cn-surface)] text-xs font-mono text-[var(--cn-text-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--cn-primary)]"
                     />
                     <button
                       type="button"
                       onClick={handleBrowseDirectory}
-                      className="px-3 py-1.5 rounded-lg border border-[var(--cn-border)] text-xs font-mono font-semibold text-[var(--cn-text-secondary)] hover:bg-[var(--cn-surface-subtle)] hover:text-[var(--cn-text-primary)] transition-colors flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-lg border border-[var(--cn-border)] text-xs font-mono font-semibold text-[var(--cn-text-secondary)] hover:bg-[var(--cn-surface-subtle)] hover:text-[var(--cn-text-primary)] transition-colors flex items-center gap-1.5 cursor-pointer"
                     >
                       <IconFolderOpen size={14} />
                       Browse...
                     </button>
                     <button
                       type="submit"
-                      className="px-3.5 py-1.5 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] text-xs font-mono font-semibold hover:bg-[var(--cn-primary-hover)] transition-[background-color,transform] duration-150 ease-out active:scale-95"
+                      className="px-3.5 py-1.5 rounded-lg bg-[var(--cn-primary)] text-[var(--cn-primary-text)] text-xs font-mono font-semibold hover:bg-[var(--cn-primary-hover)] transition-[background-color,transform] duration-150 ease-out active:scale-95 cursor-pointer"
                     >
                       Save Path
                     </button>
@@ -503,9 +503,9 @@ export function SettingsPage() {
                   >
                     <div className="font-bold flex items-center justify-between">
                       <span>Google Gemini</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--cn-primary-tint)] text-[var(--cn-primary)]">Free & Paid Tier</span>
+                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--cn-primary-tint)] text-[var(--cn-primary)]">Free & Paid Tier</span>
                     </div>
-                    <div className="text-[10px] text-[var(--cn-text-muted)] font-normal mt-1">Default: gemini-1.5-flash (Google AI Studio Key)</div>
+                    <div className="text-[11px] text-[var(--cn-text-muted)] font-normal mt-1">Default: gemini-1.5-flash (Google AI Studio Key)</div>
                   </button>
 
                   <button
@@ -523,9 +523,9 @@ export function SettingsPage() {
                   >
                     <div className="font-bold flex items-center justify-between">
                       <span>DeepSeek (Official API)</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-600/20 text-blue-400 font-mono">V3 & R1</span>
+                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--cn-info-tint)] text-[var(--cn-info)] font-mono">V3 & R1</span>
                     </div>
-                    <div className="text-[10px] text-[var(--cn-text-muted)] font-normal mt-1">deepseek-chat & deepseek-reasoner (https://api.deepseek.com)</div>
+                    <div className="text-[11px] text-[var(--cn-text-muted)] font-normal mt-1">deepseek-chat & deepseek-reasoner (https://api.deepseek.com)</div>
                   </button>
 
                   <button
@@ -543,9 +543,9 @@ export function SettingsPage() {
                   >
                     <div className="font-bold flex items-center justify-between">
                       <span>Local Ollama (Offline LLM)</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400">Localhost</span>
+                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--cn-info-tint)] text-[var(--cn-info)]">Localhost</span>
                     </div>
-                    <div className="text-[10px] text-[var(--cn-text-muted)] font-normal mt-1">http://localhost:11434/v1 with Llama 3, Mistral, or Qwen</div>
+                    <div className="text-[11px] text-[var(--cn-text-muted)] font-normal mt-1">http://localhost:11434/v1 with Llama 3, Mistral, or Qwen</div>
                   </button>
 
                   <button
@@ -563,9 +563,9 @@ export function SettingsPage() {
                   >
                     <div className="font-bold flex items-center justify-between">
                       <span>OpenAI / Custom Compatible</span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-400">Custom Proxy</span>
+                      <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--cn-primary-tint)] text-[var(--cn-primary)]">Custom Proxy</span>
                     </div>
-                    <div className="text-[10px] text-[var(--cn-text-muted)] font-normal mt-1">OpenAI API or any compatible campus proxy / relay</div>
+                    <div className="text-[11px] text-[var(--cn-text-muted)] font-normal mt-1">OpenAI API or any compatible campus proxy / relay</div>
                   </button>
                 </div>
               </div>
@@ -663,7 +663,7 @@ export function SettingsPage() {
                     }`}
                   >
                     <div className="font-bold text-xs">🧑‍🏫 Socratic Tutor</div>
-                    <div className="text-[10px] text-[var(--cn-text-muted)] mt-0.5">Guides with hints & questions</div>
+                    <div className="text-[11px] text-[var(--cn-text-muted)] mt-0.5">Guides with hints & questions</div>
                   </button>
                   <button
                     type="button"
@@ -675,7 +675,7 @@ export function SettingsPage() {
                     }`}
                   >
                     <div className="font-bold text-xs">⚡ Technical Reference</div>
-                    <div className="text-[10px] text-[var(--cn-text-muted)] mt-0.5">Concise bullet facts & citations</div>
+                    <div className="text-[11px] text-[var(--cn-text-muted)] mt-0.5">Concise bullet facts & citations</div>
                   </button>
                   <button
                     type="button"
@@ -687,7 +687,7 @@ export function SettingsPage() {
                     }`}
                   >
                     <div className="font-bold text-xs">🃏 Active Recall Quiz</div>
-                    <div className="text-[10px] text-[var(--cn-text-muted)] mt-0.5">Generates practice test cards</div>
+                    <div className="text-[11px] text-[var(--cn-text-muted)] mt-0.5">Generates practice test cards</div>
                   </button>
                 </div>
               </div>
@@ -724,7 +724,7 @@ export function SettingsPage() {
                   className={`p-3 rounded-xl border text-xs leading-relaxed ${
                     aiTestStatus.success
                       ? 'bg-[var(--cn-success-tint)] text-[var(--cn-success)] border-[var(--cn-success)]/30'
-                      : 'bg-red-500/10 text-red-500 border-red-500/25'
+                      : 'bg-[var(--cn-danger-tint)] text-[var(--cn-danger)] border-[var(--cn-danger)]/30'
                   }`}
                 >
                   <div className="font-bold flex items-center gap-1.5">
@@ -796,8 +796,9 @@ export function SettingsPage() {
               <p className="text-[11px] text-[var(--cn-text-muted)] font-mono">Clear all stored courses and reset to an empty vault</p>
             </div>
             <button
+              type="button"
               onClick={() => setShowResetModal(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-red-500/30 text-red-500 hover:bg-red-500/10 text-xs font-mono transition-colors"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-[var(--cn-danger)]/35 text-[var(--cn-danger)] hover:bg-[var(--cn-danger-tint)] text-xs font-mono transition-colors cursor-pointer"
             >
               <IconTrash size={14} />
               <span>Reset Vault</span>
@@ -832,7 +833,7 @@ export function SettingsPage() {
               </button>
               <button
                 onClick={handleResetDefaults}
-                className="px-4 py-2 rounded-lg bg-[var(--cn-primary)] text-white text-xs font-mono font-semibold hover:bg-[var(--cn-primary-hover)]"
+                className="cn-btn cn-btn-md cn-btn-primary cn-btn-tactile"
               >
                 Confirm Reset
               </button>
